@@ -113,21 +113,27 @@ struct MediaGridViewModelTests {
     }
 
     @Test("watchFilter and favoriteFilter restrict pictures and update section header")
-    func watchAndFavoriteFilterBehavior() {
+    func watchAndFavoriteFilterBehavior() throws {
+        let suiteName = "MediaGridViewModelTests_\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let favoritesManager = FavoritesManager(userDefaults: defaults)
+        let playbackStore = VideoPlaybackStore(userDefaults: defaults)
         let manager = StorageLocationManager()
         let watchedVideo = makeItem(name: "watched_\(UUID().uuidString).mp4", isDirectory: false)
         let unwatchedVideo = makeItem(name: "unwatched_\(UUID().uuidString).mp4", isDirectory: false)
         let photo = makeItem(name: "photo_\(UUID().uuidString).jpg", isDirectory: false)
         manager.pictures = [watchedVideo, unwatchedVideo, photo]
 
-        FavoritesManager.shared.toggleFavorite(watchedVideo)
-        VideoPlaybackStore.shared.markFinished(for: watchedVideo, duration: 90)
-        defer {
-            FavoritesManager.shared.toggleFavorite(watchedVideo)
-            VideoPlaybackStore.shared.clearPosition(for: watchedVideo)
-        }
+        favoritesManager.toggleFavorite(id: watchedVideo.id)
+        playbackStore.markFinished(for: watchedVideo, duration: 90)
 
-        let viewModel = MediaGridViewModel(manager: manager)
+        let viewModel = MediaGridViewModel(
+            manager: manager,
+            favoritesManager: favoritesManager,
+            playbackStore: playbackStore
+        )
         #expect(viewModel.filterAndSortData(sortOption: .nameAsc).pictures.count == 3)
 
         viewModel.favoriteFilter = .favorites

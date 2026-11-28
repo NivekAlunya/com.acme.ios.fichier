@@ -79,7 +79,7 @@ public struct MediaItemContextMenu: View {
         }
 
         if item.isVideo {
-            let isWatched = VideoPlaybackStore.shared.status(for: item) == .finished
+            let isWatched = VideoPlaybackStore.shared.isFinished(for: item)
             Button {
                 if isWatched {
                     VideoPlaybackStore.shared.clearPosition(for: item)

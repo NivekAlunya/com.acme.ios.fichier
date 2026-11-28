@@ -17,6 +17,8 @@ final class MediaGridViewModel {
     // MARK: - Dependencies
 
     let manager: StorageLocationManager
+    private let favoritesManager: any FavoritesManagerProtocol
+    private let playbackStore: VideoPlaybackStore
 
     // MARK: - Search & Filter State
 
@@ -51,8 +53,14 @@ final class MediaGridViewModel {
 
     // MARK: - Initialization
 
-    init(manager: StorageLocationManager) {
+    init(
+        manager: StorageLocationManager,
+        favoritesManager: any FavoritesManagerProtocol = FavoritesManager.shared,
+        playbackStore: VideoPlaybackStore = .shared
+    ) {
         self.manager = manager
+        self.favoritesManager = favoritesManager
+        self.playbackStore = playbackStore
     }
 
     // MARK: - Directory Identification
@@ -84,9 +92,9 @@ final class MediaGridViewModel {
         case .all:
             break
         case .favorites:
-            listPictures = listPictures.filter { FavoritesManager.shared.isFavorite($0) }
+            listPictures = listPictures.filter { favoritesManager.isFavorite(id: $0.id) }
         case .notFavorites:
-            listPictures = listPictures.filter { !FavoritesManager.shared.isFavorite($0) }
+            listPictures = listPictures.filter { !favoritesManager.isFavorite(id: $0.id) }
         }
         switch mediaFilter {
         case .all:
@@ -105,11 +113,11 @@ final class MediaGridViewModel {
             break
         case .watched:
             listPictures = listPictures.filter {
-                $0.isVideo && VideoPlaybackStore.shared.status(for: $0) == .finished
+                $0.isVideo && playbackStore.isFinished(for: $0)
             }
         case .unwatched:
             listPictures = listPictures.filter {
-                $0.isVideo && VideoPlaybackStore.shared.status(for: $0) != .finished
+                $0.isVideo && !playbackStore.isFinished(for: $0)
             }
         }
         let sortedPictures = sortItems(listPictures, by: sortOption)

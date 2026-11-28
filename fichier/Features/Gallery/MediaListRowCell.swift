@@ -42,11 +42,7 @@ struct MediaListRowCell: View {
     }
 
     private var isVideoFinished: Bool {
-        guard item.isVideo else { return false }
-        if case .finished = VideoPlaybackStore.shared.status(for: item) {
-            return true
-        }
-        return false
+        item.isVideo && VideoPlaybackStore.shared.isFinished(for: item)
     }
 
     var body: some View {

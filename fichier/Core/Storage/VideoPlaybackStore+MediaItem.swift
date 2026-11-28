@@ -19,6 +19,11 @@ extension VideoPlaybackStore {
         status(for: item.id, fallbackKey: fallbackKey(for: item))
     }
 
+    /// Returns whether the specified `MediaItem` has been marked as completely watched.
+    public func isFinished(for item: MediaItem) -> Bool {
+        isFinished(for: item.id, fallbackKey: fallbackKey(for: item))
+    }
+
     /// Retrieves the saved resume offset for a `MediaItem` if interrupted mid-stream.
     ///
     /// - Parameter item: The video `MediaItem`.
