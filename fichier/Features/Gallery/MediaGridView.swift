@@ -105,8 +105,16 @@ struct MediaGridView: View {
                 }
             }
 
-            Toggle(isOn: $viewModel.showFavoritesOnly) {
-                Label(.Strings.galleryFilterFavoritesOnly, systemImage: "heart.fill")
+            Picker(.Strings.photosSmartAlbumFavorites, selection: $viewModel.favoriteFilter) {
+                ForEach(FavoriteFilter.allCases) { filter in
+                    Label(filter.localizedTitle, systemImage: filter.iconName).tag(filter)
+                }
+            }
+
+            Picker(.Strings.galleryFilterWatchStatus, selection: $viewModel.watchFilter) {
+                ForEach(VideoWatchFilter.allCases) { filter in
+                    Label(filter.localizedTitle, systemImage: filter.iconName).tag(filter)
+                }
             }
         }
     }
@@ -789,7 +797,7 @@ struct MediaGridView: View {
                             }
                             #endif
                         } label: {
-                            Image(systemName: (viewModel.mediaFilter != .all || viewModel.showFavoritesOnly) ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                            Image(systemName: (viewModel.mediaFilter != .all || viewModel.favoriteFilter != .all || viewModel.watchFilter != .all) ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                                 .foregroundStyle(FichierTheme.tertiaryAccent)
                         }
                         .tint(FichierTheme.tertiaryAccent)

@@ -111,4 +111,38 @@ struct MediaGridViewModelTests {
         viewModel.cancelBatchTask()
         #expect(!viewModel.isBatchProcessing)
     }
+
+    @Test("watchFilter and favoriteFilter restrict pictures and update section header")
+    func watchAndFavoriteFilterBehavior() {
+        let manager = StorageLocationManager()
+        let watchedVideo = makeItem(name: "watched_\(UUID().uuidString).mp4", isDirectory: false)
+        let unwatchedVideo = makeItem(name: "unwatched_\(UUID().uuidString).mp4", isDirectory: false)
+        let photo = makeItem(name: "photo_\(UUID().uuidString).jpg", isDirectory: false)
+        manager.pictures = [watchedVideo, unwatchedVideo, photo]
+
+        FavoritesManager.shared.toggleFavorite(watchedVideo)
+        VideoPlaybackStore.shared.markFinished(for: watchedVideo, duration: 90)
+        defer {
+            FavoritesManager.shared.toggleFavorite(watchedVideo)
+            VideoPlaybackStore.shared.clearPosition(for: watchedVideo)
+        }
+
+        let viewModel = MediaGridViewModel(manager: manager)
+        #expect(viewModel.filterAndSortData(sortOption: .nameAsc).pictures.count == 3)
+
+        viewModel.favoriteFilter = .favorites
+        #expect(viewModel.filterAndSortData(sortOption: .nameAsc).pictures.map(\.id) == [watchedVideo.id])
+        #expect(String(localized: viewModel.mediaSectionHeader(for: 1)).contains(String(localized: FavoriteFilter.favorites.localizedTitle)))
+
+        viewModel.favoriteFilter = .notFavorites
+        #expect(viewModel.filterAndSortData(sortOption: .nameAsc).pictures.map(\.id) == [unwatchedVideo.id, photo.id])
+
+        viewModel.favoriteFilter = .all
+        viewModel.watchFilter = .watched
+        #expect(viewModel.filterAndSortData(sortOption: .nameAsc).pictures.map(\.id) == [watchedVideo.id])
+        #expect(String(localized: viewModel.mediaSectionHeader(for: 1)).contains(String(localized: VideoWatchFilter.watched.localizedTitle)))
+
+        viewModel.watchFilter = .unwatched
+        #expect(viewModel.filterAndSortData(sortOption: .nameAsc).pictures.map(\.id) == [unwatchedVideo.id])
+    }
 }
