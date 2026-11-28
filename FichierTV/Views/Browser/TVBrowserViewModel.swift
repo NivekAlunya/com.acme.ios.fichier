@@ -15,6 +15,7 @@ public final class TVBrowserViewModel {
     public let folder: MediaSourceItem?
 
     public private(set) var items: [MediaSourceItem] = []
+    private var allItems: [MediaSourceItem] = []
     public private(set) var isLoading: Bool = false
     public private(set) var isPaginating: Bool = false
     public private(set) var errorMessage: String?
@@ -23,6 +24,31 @@ public final class TVBrowserViewModel {
     public var selectedSortKey: MediaSortKey
     public var selectedSortOrder: MediaSortOrder = .ascending
     public private(set) var selectedLayout: MediaSourceLayout
+    public var favoriteFilter: FavoriteFilter = .all {
+        didSet {
+            applyCurrentSortToItems()
+        }
+    }
+    public var watchFilter: VideoWatchFilter = .all {
+        didSet {
+            applyCurrentSortToItems()
+        }
+    }
+
+    public var hasActiveFilters: Bool {
+        favoriteFilter != .all || watchFilter != .all
+    }
+
+    public var activeFilterSummary: String? {
+        var labels: [String] = []
+        if favoriteFilter != .all {
+            labels.append(String(localized: favoriteFilter.localizedTitle))
+        }
+        if watchFilter != .all {
+            labels.append(String(localized: watchFilter.localizedTitle))
+        }
+        return labels.isEmpty ? nil : labels.joined(separator: " • ")
+    }
 
     private let preferenceStore: any MediaSortPreferenceStoreProtocol
     private let layoutPreferenceStore: any MediaLayoutPreferenceStoreProtocol
@@ -122,7 +148,7 @@ public final class TVBrowserViewModel {
                 pageSize: pageSize
             )
             guard activeGeneration == self.loadGeneration, !Task.isCancelled else { return }
-            self.items = fetched
+            self.allItems = fetched
             applyCurrentSortToItems()
             self.canLoadMore = fetched.count >= pageSize
             prefetchMetadataForSorting()
@@ -159,7 +185,7 @@ public final class TVBrowserViewModel {
             if fetched.isEmpty {
                 self.canLoadMore = false
             } else {
-                self.items.append(contentsOf: fetched)
+                self.allItems.append(contentsOf: fetched)
                 self.currentPage = nextPage
                 applyCurrentSortToItems()
                 self.canLoadMore = fetched.count >= pageSize
@@ -220,10 +246,29 @@ public final class TVBrowserViewModel {
         }
     }
 
-    /// Re-evaluates sorting in memory using current sort key, order, and resolved metadata.
+    /// Re-evaluates active filters and sorting in memory using current sort key, order, and resolved metadata.
     public func applyCurrentSortToItems() {
+        let filtered = allItems.filter { item in
+            guard item.type != .folder else { return true }
+            switch favoriteFilter {
+            case .all:
+                break
+            case .favorites:
+                if !FavoritesManager.shared.isFavorite(item) { return false }
+            case .notFavorites:
+                if FavoritesManager.shared.isFavorite(item) { return false }
+            }
+            switch watchFilter {
+            case .all:
+                return true
+            case .watched:
+                return item.type == .video && VideoPlaybackStore.shared.status(for: item) == .finished
+            case .unwatched:
+                return item.type == .video && VideoPlaybackStore.shared.status(for: item) != .finished
+            }
+        }
         self.items = MediaSourceItemSortComparator.sortFoldersFirst(
-            self.items,
+            filtered,
             sortBy: selectedSortKey,
             order: selectedSortOrder,
             detailResolver: { id in

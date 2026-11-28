@@ -59,6 +59,16 @@ public struct TVMediaBrowserView: View {
                 viewModel?.applyCurrentSortToItems()
             }
         }
+        .onChange(of: FavoritesManager.shared.favoriteIDs) { _, _ in
+            if viewModel?.favoriteFilter != .all {
+                viewModel?.applyCurrentSortToItems()
+            }
+        }
+        .onChange(of: VideoPlaybackStore.shared.records) { _, _ in
+            if viewModel?.watchFilter != .all {
+                viewModel?.applyCurrentSortToItems()
+            }
+        }
         .task(id: browserIdentity) {
             let activeViewModel = resolveViewModel()
             if activeViewModel.items.isEmpty {
@@ -123,7 +133,7 @@ public struct TVMediaBrowserView: View {
                         Task { await viewModel.loadInitial(force: true) }
                     }
                 )
-            } else if viewModel.items.isEmpty {
+            } else if viewModel.items.isEmpty && !viewModel.hasActiveFilters {
                 TVEmptyStateView(
                     isShares: source.preferredLayout == .list,
                     onBack: { dismiss() }
@@ -133,7 +143,17 @@ public struct TVMediaBrowserView: View {
                     browserControlsBar(viewModel: viewModel)
                         .focusSection()
 
-                    contentLayout(viewModel: viewModel)
+                    if viewModel.items.isEmpty {
+                        TVEmptyStateView(
+                            isShares: false,
+                            onBack: {
+                                viewModel.favoriteFilter = .all
+                                viewModel.watchFilter = .all
+                            }
+                        )
+                    } else {
+                        contentLayout(viewModel: viewModel)
+                    }
                 }
             }
         }
@@ -193,7 +213,12 @@ public struct TVMediaBrowserView: View {
                     .buttonStyle(TVMediaCardButtonStyle())
                     .focused($focusedTarget, equals: .item(item.id))
                     .contextMenu {
-                        layoutContextMenu(viewModel: viewModel)
+                        TVMediaItemContextMenu(
+                            item: item,
+                            selectedLayout: viewModel.selectedLayout,
+                            onToggleLayout: { viewModel.toggleLayout() },
+                            onShowSortDialog: { showingSortDialog = true }
+                        )
                     }
                     .onAppear {
                         viewModel.onItemAppear(item: item)
@@ -223,7 +248,12 @@ public struct TVMediaBrowserView: View {
                     .buttonStyle(.card)
                     .focused($focusedTarget, equals: .item(item.id))
                     .contextMenu {
-                        layoutContextMenu(viewModel: viewModel)
+                        TVMediaItemContextMenu(
+                            item: item,
+                            selectedLayout: viewModel.selectedLayout,
+                            onToggleLayout: { viewModel.toggleLayout() },
+                            onShowSortDialog: { showingSortDialog = true }
+                        )
                     }
                     .onAppear {
                         viewModel.onItemAppear(item: item)
@@ -238,31 +268,6 @@ public struct TVMediaBrowserView: View {
         }
         .onDisappear {
             ThumbnailPrefetchCoordinator.shared.setScrolling(false, sourceID: scrollSourceID)
-        }
-    }
-
-    @ViewBuilder
-    private func layoutContextMenu(viewModel: TVBrowserViewModel) -> some View {
-        Button {
-            viewModel.toggleLayout()
-        } label: {
-            Label(
-                viewModel.selectedLayout == .grid
-                    ? String(localized: .Strings.tvMediaViewList)
-                    : String(localized: .Strings.tvMediaViewGrid),
-                systemImage: viewModel.selectedLayout == .grid
-                    ? "list.bullet"
-                    : "square.grid.2x2"
-            )
-        }
-
-        Button {
-            showingSortDialog = true
-        } label: {
-            Label(
-                String(localized: .Strings.galleryMenuSortBy),
-                systemImage: "arrow.up.arrow.down"
-            )
         }
     }
 
@@ -287,7 +292,13 @@ public struct TVMediaBrowserView: View {
                 ProgressView()
                     .controlSize(.small)
             } else {
-                Text(.Strings.tvMediaItemsCount(viewModel.items.count))
+                let countText = String(localized: .Strings.tvMediaItemsCount(viewModel.items.count))
+                let displayText = if let summary = viewModel.activeFilterSummary {
+                    String(localized: .Strings.gallerySectionFilteredFormat(countText, summary))
+                } else {
+                    countText
+                }
+                Text(displayText)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -343,6 +354,44 @@ public struct TVMediaBrowserView: View {
                             ? String(localized: .Strings.tvSortOrderAscendingToggle)
                             : String(localized: .Strings.tvSortOrderDescendingToggle),
                         systemImage: viewModel.selectedSortOrder == .ascending ? "arrow.up" : "arrow.down"
+                    )
+                }
+            }
+
+            Section(.Strings.galleryMenuFilter) {
+                Menu {
+                    ForEach(FavoriteFilter.allCases) { filter in
+                        Button {
+                            viewModel.favoriteFilter = filter
+                        } label: {
+                            Label(
+                                String(localized: filter.localizedTitle),
+                                systemImage: viewModel.favoriteFilter == filter ? "checkmark" : filter.iconName
+                            )
+                        }
+                    }
+                } label: {
+                    Label(
+                        String(localized: .Strings.photosSmartAlbumFavorites),
+                        systemImage: viewModel.favoriteFilter == .all ? "heart" : "heart.fill"
+                    )
+                }
+
+                Menu {
+                    ForEach(VideoWatchFilter.allCases) { filter in
+                        Button {
+                            viewModel.watchFilter = filter
+                        } label: {
+                            Label(
+                                String(localized: filter.localizedTitle),
+                                systemImage: viewModel.watchFilter == filter ? "checkmark" : filter.iconName
+                            )
+                        }
+                    }
+                } label: {
+                    Label(
+                        String(localized: .Strings.galleryFilterWatchStatus),
+                        systemImage: viewModel.watchFilter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
                     )
                 }
             }

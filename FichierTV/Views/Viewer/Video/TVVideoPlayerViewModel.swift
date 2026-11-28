@@ -376,8 +376,9 @@ public final class TVVideoPlayerViewModel {
 
     private func handlePlaybackCompletion() {
         let finishedID = currentItem.id
+        let finishedDuration = duration
         Task { [playbackStore] in
-            await playbackStore.clearPlaybackPosition(for: finishedID)
+            await playbackStore.markPlaybackFinished(for: finishedID, duration: finishedDuration)
         }
         if currentIndex < videos.count - 1 {
             currentIndex += 1
