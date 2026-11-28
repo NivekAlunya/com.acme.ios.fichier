@@ -53,11 +53,7 @@ public struct TVMediaGridItemView: View {
     }
 
     private var isVideoFinished: Bool {
-        guard item.type == .video else { return false }
-        if case .finished = VideoPlaybackStore.shared.status(for: item) {
-            return true
-        }
-        return false
+        item.type == .video && VideoPlaybackStore.shared.isFinished(for: item)
     }
 
     /// Designated public initializer.

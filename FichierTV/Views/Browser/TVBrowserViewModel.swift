@@ -24,19 +24,28 @@ public final class TVBrowserViewModel {
     public var selectedSortKey: MediaSortKey
     public var selectedSortOrder: MediaSortOrder = .ascending
     public private(set) var selectedLayout: MediaSourceLayout
+    public var searchText: String = "" {
+        didSet {
+            applyFiltersToSortedItems()
+        }
+    }
     public var favoriteFilter: FavoriteFilter = .all {
         didSet {
-            applyCurrentSortToItems()
+            applyFiltersToSortedItems()
         }
     }
     public var watchFilter: VideoWatchFilter = .all {
         didSet {
-            applyCurrentSortToItems()
+            applyFiltersToSortedItems()
         }
     }
 
+    private var trimmedSearchQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     public var hasActiveFilters: Bool {
-        favoriteFilter != .all || watchFilter != .all
+        !trimmedSearchQuery.isEmpty || favoriteFilter != .all || watchFilter != .all
     }
 
     public var activeFilterSummary: String? {
@@ -52,6 +61,8 @@ public final class TVBrowserViewModel {
 
     private let preferenceStore: any MediaSortPreferenceStoreProtocol
     private let layoutPreferenceStore: any MediaLayoutPreferenceStoreProtocol
+    private let favoritesManager: any FavoritesManagerProtocol
+    private let playbackStore: VideoPlaybackStore
     private var hasLoadedSavedPreference: Bool = false
     private var hasLoadedSavedLayout: Bool = false
     private var hasUserChangedSort: Bool = false
@@ -82,12 +93,16 @@ public final class TVBrowserViewModel {
         source: any MediaSource,
         folder: MediaSourceItem?,
         preferenceStore: any MediaSortPreferenceStoreProtocol = DefaultMediaSortPreferenceStore.shared,
-        layoutPreferenceStore: any MediaLayoutPreferenceStoreProtocol = DefaultMediaLayoutPreferenceStore.shared
+        layoutPreferenceStore: any MediaLayoutPreferenceStoreProtocol = DefaultMediaLayoutPreferenceStore.shared,
+        favoritesManager: any FavoritesManagerProtocol = FavoritesManager.shared,
+        playbackStore: VideoPlaybackStore = .shared
     ) {
         self.source = source
         self.folder = folder
         self.preferenceStore = preferenceStore
         self.layoutPreferenceStore = layoutPreferenceStore
+        self.favoritesManager = favoritesManager
+        self.playbackStore = playbackStore
         self.selectedLayout = source.preferredLayout
 
         // Default to filename ascending (.name) on all screens displaying files or folders
@@ -246,37 +261,46 @@ public final class TVBrowserViewModel {
         }
     }
 
-    /// Re-evaluates active filters and sorting in memory using current sort key, order, and resolved metadata.
+    /// Re-sorts `allItems` using the current sort key, order, and resolved metadata, then applies active filters.
     public func applyCurrentSortToItems() {
-        let filtered = allItems.filter { item in
+        self.allItems = MediaSourceItemSortComparator.sortFoldersFirst(
+            self.allItems,
+            sortBy: selectedSortKey,
+            order: selectedSortOrder,
+            detailResolver: { [playbackStore] id in
+                let res = MediaDetailStore.shared.resolution(for: id)
+                let dur = playbackStore.records[id]?.duration ?? MediaDetailStore.shared.duration(for: id)
+                return (res, dur)
+            }
+        )
+        applyFiltersToSortedItems()
+    }
+
+    /// Filters the pre-sorted `allItems` list by search query, favorite status, and watch status without re-sorting.
+    private func applyFiltersToSortedItems() {
+        let query = trimmedSearchQuery
+        self.items = allItems.filter { item in
+            if !query.isEmpty && !item.name.localizedCaseInsensitiveContains(query) {
+                return false
+            }
             guard item.type != .folder else { return true }
             switch favoriteFilter {
             case .all:
                 break
             case .favorites:
-                if !FavoritesManager.shared.isFavorite(item) { return false }
+                if !favoritesManager.isFavorite(item) { return false }
             case .notFavorites:
-                if FavoritesManager.shared.isFavorite(item) { return false }
+                if favoritesManager.isFavorite(item) { return false }
             }
             switch watchFilter {
             case .all:
                 return true
             case .watched:
-                return item.type == .video && VideoPlaybackStore.shared.status(for: item) == .finished
+                return item.type == .video && playbackStore.isFinished(for: item)
             case .unwatched:
-                return item.type == .video && VideoPlaybackStore.shared.status(for: item) != .finished
+                return item.type == .video && !playbackStore.isFinished(for: item)
             }
         }
-        self.items = MediaSourceItemSortComparator.sortFoldersFirst(
-            filtered,
-            sortBy: selectedSortKey,
-            order: selectedSortOrder,
-            detailResolver: { id in
-                let res = MediaDetailStore.shared.resolution(for: id)
-                let dur = VideoPlaybackStore.shared.records[id]?.duration ?? MediaDetailStore.shared.duration(for: id)
-                return (res, dur)
-            }
-        )
     }
 
     /// Proactively probes duration and resolution metadata for sorting when key requires details.

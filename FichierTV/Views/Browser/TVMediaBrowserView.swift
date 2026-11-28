@@ -147,6 +147,7 @@ public struct TVMediaBrowserView: View {
                         TVEmptyStateView(
                             isShares: false,
                             onBack: {
+                                viewModel.searchText = ""
                                 viewModel.favoriteFilter = .all
                                 viewModel.watchFilter = .all
                             }
@@ -286,6 +287,8 @@ public struct TVMediaBrowserView: View {
         HStack(spacing: 20) {
             browserOptionsMenu(viewModel: viewModel)
 
+            browserSearchBar(viewModel: viewModel)
+
             Spacer()
 
             if viewModel.isLoading {
@@ -307,6 +310,44 @@ public struct TVMediaBrowserView: View {
         .padding(.top, 16)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func browserSearchBar(viewModel: TVBrowserViewModel) -> some View {
+        let searchBinding = Binding(
+            get: { viewModel.searchText },
+            set: { viewModel.searchText = $0 }
+        )
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+
+            TextField(
+                String(localized: .Strings.gallerySearchPrompt),
+                text: searchBinding
+            )
+            .textFieldStyle(.plain)
+            .autocorrectionDisabled()
+            .focused($focusedTarget, equals: .searchField)
+            .accessibilityIdentifier("browser_search_field")
+
+            if !viewModel.searchText.isEmpty {
+                Button {
+                    viewModel.searchText = ""
+                    focusedTarget = .searchField
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .focused($focusedTarget, equals: .clearSearch)
+                .accessibilityLabel(Text(.Strings.commonCancel))
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .frame(maxWidth: 460)
+        .background(Color.white.opacity(0.10), in: Capsule())
     }
 
     @ViewBuilder

@@ -10,6 +10,8 @@ import Foundation
 public enum TVBrowserFocusTarget: Hashable, Sendable {
     case item(String)
     case optionsMenu
+    case searchField
+    case clearSearch
     case sort
     case grid
     case list
