@@ -37,6 +37,14 @@ struct MediaListRowCell: View {
         return mediaDetail
     }
 
+    private var isFavorite: Bool {
+        FavoritesManager.shared.isFavorite(item)
+    }
+
+    private var isVideoFinished: Bool {
+        item.isVideo && VideoPlaybackStore.shared.isFinished(for: item)
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             if isSelectionMode {
@@ -68,16 +76,9 @@ struct MediaListRowCell: View {
             .clipped()
             
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(item.name)
-                        .font(.headline)
-                        .lineLimit(2)
-                    if FavoritesManager.shared.isFavorite(item) {
-                        Image(systemName: "heart.fill")
-                            .font(.subheadline)
-                            .foregroundColor(.red)
-                    }
-                }
+                Text(item.name)
+                    .font(.headline)
+                    .lineLimit(2)
                 HStack(spacing: 6) {
                     Text(item.formattedSize)
                     if let detail = displayedDetail {
@@ -90,6 +91,21 @@ struct MediaListRowCell: View {
             }
             
             Spacer()
+
+            if isFavorite || isVideoFinished {
+                HStack(spacing: 6) {
+                    if isFavorite {
+                        Image(systemName: "heart.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(.red)
+                    }
+                    if isVideoFinished {
+                        Image(systemName: "checkmark")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(FichierTheme.secondaryAccent)
+                    }
+                }
+            }
         }
         .contentShape(Rectangle())
         .task(id: item.id) {

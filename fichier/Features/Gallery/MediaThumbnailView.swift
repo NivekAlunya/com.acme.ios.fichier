@@ -139,7 +139,7 @@ public struct MediaThumbnailView: View {
                         
                         switch playbackStatus {
                         case .finished:
-                            Image(systemName: "checkmark.circle.fill")
+                            Image(systemName: "checkmark")
                                 .font(.system(size: isCompact ? 7 : 8, weight: .bold))
                                 .foregroundColor(.green)
                         case .inProgress(let progress):
@@ -154,8 +154,8 @@ public struct MediaThumbnailView: View {
                         }
                     }
                     .foregroundColor(.white)
-                    .padding(.horizontal, isCompact ? 4 : 6)
-                    .padding(.vertical, isCompact ? 2 : 3)
+                    .padding(.horizontal, isCompact ? 3 : 4.5)
+                    .padding(.vertical, isCompact ? 1.5 : 2)
                     .background(badgeColor.opacity(isCompact ? 0.88 : 0.85))
                     .clipShape(Capsule())
                     .shadow(color: Color.black.opacity(0.3), radius: 1, x: 0, y: 1)

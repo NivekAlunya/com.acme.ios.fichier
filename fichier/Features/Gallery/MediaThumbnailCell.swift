@@ -158,7 +158,7 @@ struct MediaThumbnailCell: View {
     }
 
     private var videoFinishedBadge: some View {
-        Image(systemName: "checkmark.circle.fill")
+        Image(systemName: "checkmark")
             .font(gridSize.iconFont)
             .foregroundColor(FichierTheme.secondaryAccent)
     }
@@ -211,8 +211,8 @@ struct MediaThumbnailCell: View {
         }
         .fixedSize(horizontal: true, vertical: false)
         .foregroundColor(.white)
-        .padding(.horizontal, gridSize == .large ? 6 : 4.5)
-        .padding(.vertical, gridSize == .large ? 3 : 2)
+        .padding(.horizontal, gridSize == .large ? 4.5 : 3.5)
+        .padding(.vertical, gridSize == .large ? 2 : 1.5)
         .background(info.color.opacity(0.88), in: RoundedRectangle(cornerRadius: 6))
     }
 

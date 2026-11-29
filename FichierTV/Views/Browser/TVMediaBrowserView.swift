@@ -59,6 +59,16 @@ public struct TVMediaBrowserView: View {
                 viewModel?.applyCurrentSortToItems()
             }
         }
+        .onChange(of: FavoritesManager.shared.favoriteIDs) { _, _ in
+            if viewModel?.favoriteFilter != .all {
+                viewModel?.applyCurrentSortToItems()
+            }
+        }
+        .onChange(of: VideoPlaybackStore.shared.records) { _, _ in
+            if viewModel?.watchFilter != .all {
+                viewModel?.applyCurrentSortToItems()
+            }
+        }
         .task(id: browserIdentity) {
             let activeViewModel = resolveViewModel()
             if activeViewModel.items.isEmpty {
@@ -123,7 +133,7 @@ public struct TVMediaBrowserView: View {
                         Task { await viewModel.loadInitial(force: true) }
                     }
                 )
-            } else if viewModel.items.isEmpty {
+            } else if viewModel.items.isEmpty && !viewModel.hasActiveFilters {
                 TVEmptyStateView(
                     isShares: source.preferredLayout == .list,
                     onBack: { dismiss() }
@@ -133,7 +143,18 @@ public struct TVMediaBrowserView: View {
                     browserControlsBar(viewModel: viewModel)
                         .focusSection()
 
-                    contentLayout(viewModel: viewModel)
+                    if viewModel.items.isEmpty {
+                        TVEmptyStateView(
+                            isShares: false,
+                            onBack: {
+                                viewModel.searchText = ""
+                                viewModel.favoriteFilter = .all
+                                viewModel.watchFilter = .all
+                            }
+                        )
+                    } else {
+                        contentLayout(viewModel: viewModel)
+                    }
                 }
             }
         }
@@ -193,7 +214,12 @@ public struct TVMediaBrowserView: View {
                     .buttonStyle(TVMediaCardButtonStyle())
                     .focused($focusedTarget, equals: .item(item.id))
                     .contextMenu {
-                        layoutContextMenu(viewModel: viewModel)
+                        TVMediaItemContextMenu(
+                            item: item,
+                            selectedLayout: viewModel.selectedLayout,
+                            onToggleLayout: { viewModel.toggleLayout() },
+                            onShowSortDialog: { showingSortDialog = true }
+                        )
                     }
                     .onAppear {
                         viewModel.onItemAppear(item: item)
@@ -223,7 +249,12 @@ public struct TVMediaBrowserView: View {
                     .buttonStyle(.card)
                     .focused($focusedTarget, equals: .item(item.id))
                     .contextMenu {
-                        layoutContextMenu(viewModel: viewModel)
+                        TVMediaItemContextMenu(
+                            item: item,
+                            selectedLayout: viewModel.selectedLayout,
+                            onToggleLayout: { viewModel.toggleLayout() },
+                            onShowSortDialog: { showingSortDialog = true }
+                        )
                     }
                     .onAppear {
                         viewModel.onItemAppear(item: item)
@@ -242,31 +273,6 @@ public struct TVMediaBrowserView: View {
     }
 
     @ViewBuilder
-    private func layoutContextMenu(viewModel: TVBrowserViewModel) -> some View {
-        Button {
-            viewModel.toggleLayout()
-        } label: {
-            Label(
-                viewModel.selectedLayout == .grid
-                    ? String(localized: .Strings.tvMediaViewList)
-                    : String(localized: .Strings.tvMediaViewGrid),
-                systemImage: viewModel.selectedLayout == .grid
-                    ? "list.bullet"
-                    : "square.grid.2x2"
-            )
-        }
-
-        Button {
-            showingSortDialog = true
-        } label: {
-            Label(
-                String(localized: .Strings.galleryMenuSortBy),
-                systemImage: "arrow.up.arrow.down"
-            )
-        }
-    }
-
-    @ViewBuilder
     private var loadingView: some View {
         ProgressView(.Strings.tvMediaLoadingItems)
             .font(.headline)
@@ -281,13 +287,21 @@ public struct TVMediaBrowserView: View {
         HStack(spacing: 20) {
             browserOptionsMenu(viewModel: viewModel)
 
+            browserSearchBar(viewModel: viewModel)
+
             Spacer()
 
             if viewModel.isLoading {
                 ProgressView()
                     .controlSize(.small)
             } else {
-                Text(.Strings.tvMediaItemsCount(viewModel.items.count))
+                let countText = String(localized: .Strings.tvMediaItemsCount(viewModel.items.count))
+                let displayText = if let summary = viewModel.activeFilterSummary {
+                    String(localized: .Strings.gallerySectionFilteredFormat(countText, summary))
+                } else {
+                    countText
+                }
+                Text(displayText)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -296,6 +310,42 @@ public struct TVMediaBrowserView: View {
         .padding(.top, 16)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func browserSearchBar(viewModel: TVBrowserViewModel) -> some View {
+        let searchBinding = Binding(
+            get: { viewModel.searchText },
+            set: { viewModel.searchText = $0 }
+        )
+        let hasQuery = !viewModel.searchText.isEmpty
+        HStack(spacing: 12) {
+            TextField(
+                String(localized: .Strings.gallerySearchPrompt),
+                text: searchBinding
+            )
+            .autocorrectionDisabled()
+            .frame(maxWidth: 420)
+            .foregroundStyle(hasQuery ? FichierTheme.onAccentDark : Color.primary)
+            .background(
+                hasQuery ? FichierTheme.tertiaryAccent : Color.clear,
+                in: Capsule(style: .continuous)
+            )
+            .focused($focusedTarget, equals: .searchField)
+            .accessibilityIdentifier("browser_search_field")
+
+            if hasQuery {
+                Button {
+                    viewModel.searchText = ""
+                    focusedTarget = .searchField
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(TVControlButtonStyle(isSelected: false))
+                .focused($focusedTarget, equals: .clearSearch)
+                .accessibilityLabel(Text(.Strings.commonCancel))
+            }
+        }
     }
 
     @ViewBuilder
@@ -320,6 +370,8 @@ public struct TVMediaBrowserView: View {
                     )
                 }
             }
+            .tint(FichierTheme.accent)
+            .foregroundStyle(FichierTheme.accent)
 
             Section(.Strings.galleryMenuSortBy) {
                 ForEach(orderedSortKeys, id: \.self) { key in
@@ -333,6 +385,8 @@ public struct TVMediaBrowserView: View {
                     }
                 }
             }
+            .tint(FichierTheme.secondaryAccent)
+            .foregroundStyle(FichierTheme.secondaryAccent)
 
             Section {
                 Button {
@@ -346,6 +400,48 @@ public struct TVMediaBrowserView: View {
                     )
                 }
             }
+            .tint(FichierTheme.secondaryAccent)
+            .foregroundStyle(FichierTheme.secondaryAccent)
+
+            Section(.Strings.galleryMenuFilter) {
+                Menu {
+                    ForEach(FavoriteFilter.allCases) { filter in
+                        Button {
+                            viewModel.favoriteFilter = filter
+                        } label: {
+                            Label(
+                                String(localized: filter.localizedTitle),
+                                systemImage: viewModel.favoriteFilter == filter ? "checkmark" : filter.iconName
+                            )
+                        }
+                    }
+                } label: {
+                    Label(
+                        String(localized: .Strings.photosSmartAlbumFavorites),
+                        systemImage: viewModel.favoriteFilter == .all ? "heart" : "heart.fill"
+                    )
+                }
+
+                Menu {
+                    ForEach(VideoWatchFilter.allCases) { filter in
+                        Button {
+                            viewModel.watchFilter = filter
+                        } label: {
+                            Label(
+                                String(localized: filter.localizedTitle),
+                                systemImage: viewModel.watchFilter == filter ? "checkmark" : filter.iconName
+                            )
+                        }
+                    }
+                } label: {
+                    Label(
+                        String(localized: .Strings.galleryFilterWatchStatus),
+                        systemImage: viewModel.watchFilter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+                    )
+                }
+            }
+            .tint(FichierTheme.tertiaryAccent)
+            .foregroundStyle(FichierTheme.tertiaryAccent)
         } label: {
             Label(
                 String(localized: .Strings.tvBrowserMenuOptions),

@@ -48,12 +48,12 @@ public struct TVMediaGridItemView: View {
         TVMediaItemFormatStyle.formatInfo(for: item)
     }
 
+    private var isFavorite: Bool {
+        FavoritesManager.shared.isFavorite(item)
+    }
+
     private var isVideoFinished: Bool {
-        guard item.type == .video else { return false }
-        if case .finished = VideoPlaybackStore.shared.status(for: item) {
-            return true
-        }
-        return false
+        item.type == .video && VideoPlaybackStore.shared.isFinished(for: item)
     }
 
     /// Designated public initializer.
@@ -107,18 +107,32 @@ public struct TVMediaGridItemView: View {
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            if isVideoFinished {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(FichierTheme.secondaryAccent)
-                    .padding(6)
-                    .background(Color.black.opacity(0.45), in: Capsule())
+            if isFavorite || isVideoFinished {
+                statusCapsule
             }
         }
         .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 18)
         .background(Self.topScrim)
+    }
+
+    private var statusCapsule: some View {
+        VStack(spacing: 4) {
+            if isFavorite {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.red)
+            }
+            if isVideoFinished {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(FichierTheme.secondaryAccent)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
+        .background(Color.black.opacity(0.45), in: Capsule())
     }
 
     @ViewBuilder
@@ -168,8 +182,8 @@ public struct TVMediaGridItemView: View {
         }
         .fixedSize(horizontal: true, vertical: false)
         .foregroundColor(.white)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3.5)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 2)
         .background((item.type == .folder ? FichierTheme.carbon : info.color).opacity(0.88), in: RoundedRectangle(cornerRadius: 6))
     }
 

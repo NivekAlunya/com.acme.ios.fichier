@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import FichierKit
 
 /// Reusable context menu actions presented when long-pressing a file or media asset.
 public struct MediaItemContextMenu: View {
@@ -75,6 +76,26 @@ public struct MediaItemContextMenu: View {
                     : .Strings.galleryActionAddToFavorites,
                 systemImage: FavoritesManager.shared.isFavorite(item) ? "heart.slash" : "heart"
             )
+        }
+
+        if item.isVideo {
+            let isWatched = VideoPlaybackStore.shared.isFinished(for: item)
+            Button {
+                if isWatched {
+                    VideoPlaybackStore.shared.clearPosition(for: item)
+                    AppHapticFeedback.light()
+                } else {
+                    VideoPlaybackStore.shared.markFinished(for: item)
+                    AppHapticFeedback.medium()
+                }
+            } label: {
+                Label(
+                    isWatched
+                        ? .Strings.galleryActionMarkUnwatched
+                        : .Strings.galleryActionMarkWatched,
+                    systemImage: isWatched ? "eye.slash" : "checkmark.circle"
+                )
+            }
         }
 
         if let onRequestSaveToPhotos {

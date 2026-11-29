@@ -105,10 +105,20 @@ struct MediaGridView: View {
                 }
             }
 
-            Toggle(isOn: $viewModel.showFavoritesOnly) {
-                Label(.Strings.galleryFilterFavoritesOnly, systemImage: "heart.fill")
+            Picker(.Strings.photosSmartAlbumFavorites, selection: $viewModel.favoriteFilter) {
+                ForEach(FavoriteFilter.allCases) { filter in
+                    Label(filter.localizedTitle, systemImage: filter.iconName).tag(filter)
+                }
+            }
+
+            Picker(.Strings.galleryFilterWatchStatus, selection: $viewModel.watchFilter) {
+                ForEach(VideoWatchFilter.allCases) { filter in
+                    Label(filter.localizedTitle, systemImage: filter.iconName).tag(filter)
+                }
             }
         }
+        .tint(FichierTheme.tertiaryAccent)
+        .foregroundStyle(FichierTheme.tertiaryAccent)
     }
 
     private func beginRenameSelected() {
@@ -737,6 +747,8 @@ struct MediaGridView: View {
                                     Label(.Strings.galleryViewModeList, systemImage: "list.bullet").tag(ViewMode.list)
                                 }
                             }
+                            .tint(FichierTheme.accent)
+                            .foregroundStyle(FichierTheme.accent)
                             
                             if viewMode == .grid {
                                 Section(.Strings.galleryMenuGridDensity) {
@@ -746,6 +758,8 @@ struct MediaGridView: View {
                                         }
                                     }
                                 }
+                                .tint(FichierTheme.accent)
+                                .foregroundStyle(FichierTheme.accent)
                             }
                             
                             filterMenuSection
@@ -757,6 +771,8 @@ struct MediaGridView: View {
                                     }
                                 }
                             }
+                            .tint(FichierTheme.secondaryAccent)
+                            .foregroundStyle(FichierTheme.secondaryAccent)
                             
                             Section(.Strings.galleryMenuSlideshow) {
                                 Picker(.Strings.slideshowPickerTransition, selection: $transitionStyle) {
@@ -767,6 +783,8 @@ struct MediaGridView: View {
                                 
                                 SlideshowDurationPickerView(selection: $slideshowInterval)
                             }
+                            .tint(FichierTheme.accent)
+                            .foregroundStyle(FichierTheme.accent)
                             
                             Section(String(localized: .Strings.gallerySectionDiskCache(viewModel.manager.mediaCacheSize))) {
                                 Button(role: .destructive) {
@@ -789,7 +807,7 @@ struct MediaGridView: View {
                             }
                             #endif
                         } label: {
-                            Image(systemName: (viewModel.mediaFilter != .all || viewModel.showFavoritesOnly) ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                            Image(systemName: (viewModel.mediaFilter != .all || viewModel.favoriteFilter != .all || viewModel.watchFilter != .all) ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                                 .foregroundStyle(FichierTheme.tertiaryAccent)
                         }
                         .tint(FichierTheme.tertiaryAccent)

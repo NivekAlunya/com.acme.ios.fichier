@@ -17,6 +17,14 @@ public struct TVMediaListRowView: View {
         return MediaDetailStore.shared.cachedDetail(for: item.id) ?? mediaDetail
     }
 
+    private var isFavorite: Bool {
+        FavoritesManager.shared.isFavorite(item)
+    }
+
+    private var isVideoFinished: Bool {
+        item.type == .video && VideoPlaybackStore.shared.isFinished(for: item)
+    }
+
     public init(item: MediaSourceItem) {
         self.item = item
     }
@@ -51,7 +59,21 @@ public struct TVMediaListRowView: View {
 
             Spacer()
 
-            trailingAccessory
+            HStack(spacing: 12) {
+                if isFavorite {
+                    Image(systemName: "heart.fill")
+                        .font(.title3)
+                        .foregroundStyle(.red)
+                }
+
+                if isVideoFinished {
+                    Image(systemName: "checkmark")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(FichierTheme.secondaryAccent)
+                }
+
+                trailingAccessory
+            }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)

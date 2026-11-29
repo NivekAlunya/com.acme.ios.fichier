@@ -15,6 +15,7 @@ public final class TVBrowserViewModel {
     public let folder: MediaSourceItem?
 
     public private(set) var items: [MediaSourceItem] = []
+    private var allItems: [MediaSourceItem] = []
     public private(set) var isLoading: Bool = false
     public private(set) var isPaginating: Bool = false
     public private(set) var errorMessage: String?
@@ -23,9 +24,48 @@ public final class TVBrowserViewModel {
     public var selectedSortKey: MediaSortKey
     public var selectedSortOrder: MediaSortOrder = .ascending
     public private(set) var selectedLayout: MediaSourceLayout
+    public var searchText: String = "" {
+        didSet {
+            applyFiltersToSortedItems()
+            triggerImmediatePaginationIfFiltering()
+        }
+    }
+    public var favoriteFilter: FavoriteFilter = .all {
+        didSet {
+            applyFiltersToSortedItems()
+            triggerImmediatePaginationIfFiltering()
+        }
+    }
+    public var watchFilter: VideoWatchFilter = .all {
+        didSet {
+            applyFiltersToSortedItems()
+            triggerImmediatePaginationIfFiltering()
+        }
+    }
+
+    private var trimmedSearchQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    public var hasActiveFilters: Bool {
+        !trimmedSearchQuery.isEmpty || favoriteFilter != .all || watchFilter != .all
+    }
+
+    public var activeFilterSummary: String? {
+        var labels: [String] = []
+        if favoriteFilter != .all {
+            labels.append(String(localized: favoriteFilter.localizedTitle))
+        }
+        if watchFilter != .all {
+            labels.append(String(localized: watchFilter.localizedTitle))
+        }
+        return labels.isEmpty ? nil : labels.joined(separator: " • ")
+    }
 
     private let preferenceStore: any MediaSortPreferenceStoreProtocol
     private let layoutPreferenceStore: any MediaLayoutPreferenceStoreProtocol
+    private let favoritesManager: any FavoritesManagerProtocol
+    private let playbackStore: VideoPlaybackStore
     private var hasLoadedSavedPreference: Bool = false
     private var hasLoadedSavedLayout: Bool = false
     private var hasUserChangedSort: Bool = false
@@ -34,6 +74,7 @@ public final class TVBrowserViewModel {
     private var loadGeneration: Int = 0
     private let pageSize: Int = 40
     private var prefetchTask: Task<Void, Never>?
+    private var backgroundPageTask: Task<Void, Never>?
 
     public var firstItemID: String? {
         items.first?.id
@@ -56,12 +97,16 @@ public final class TVBrowserViewModel {
         source: any MediaSource,
         folder: MediaSourceItem?,
         preferenceStore: any MediaSortPreferenceStoreProtocol = DefaultMediaSortPreferenceStore.shared,
-        layoutPreferenceStore: any MediaLayoutPreferenceStoreProtocol = DefaultMediaLayoutPreferenceStore.shared
+        layoutPreferenceStore: any MediaLayoutPreferenceStoreProtocol = DefaultMediaLayoutPreferenceStore.shared,
+        favoritesManager: any FavoritesManagerProtocol = FavoritesManager.shared,
+        playbackStore: VideoPlaybackStore = .shared
     ) {
         self.source = source
         self.folder = folder
         self.preferenceStore = preferenceStore
         self.layoutPreferenceStore = layoutPreferenceStore
+        self.favoritesManager = favoritesManager
+        self.playbackStore = playbackStore
         self.selectedLayout = source.preferredLayout
 
         // Default to filename ascending (.name) on all screens displaying files or folders
@@ -76,6 +121,7 @@ public final class TVBrowserViewModel {
 
     isolated deinit {
         prefetchTask?.cancel()
+        backgroundPageTask?.cancel()
     }
 
     /// Fetches the initial page of items, loading persisted sort and layout preferences first.
@@ -122,10 +168,11 @@ public final class TVBrowserViewModel {
                 pageSize: pageSize
             )
             guard activeGeneration == self.loadGeneration, !Task.isCancelled else { return }
-            self.items = fetched
+            self.allItems = fetched
             applyCurrentSortToItems()
             self.canLoadMore = fetched.count >= pageSize
             prefetchMetadataForSorting()
+            startBackgroundPaginationIfNeeded(generation: activeGeneration, immediate: hasActiveFilters)
         } catch is CancellationError {
             return
         } catch {
@@ -159,7 +206,7 @@ public final class TVBrowserViewModel {
             if fetched.isEmpty {
                 self.canLoadMore = false
             } else {
-                self.items.append(contentsOf: fetched)
+                self.allItems.append(contentsOf: fetched)
                 self.currentPage = nextPage
                 applyCurrentSortToItems()
                 self.canLoadMore = fetched.count >= pageSize
@@ -220,18 +267,46 @@ public final class TVBrowserViewModel {
         }
     }
 
-    /// Re-evaluates sorting in memory using current sort key, order, and resolved metadata.
+    /// Re-sorts `allItems` using the current sort key, order, and resolved metadata, then applies active filters.
     public func applyCurrentSortToItems() {
-        self.items = MediaSourceItemSortComparator.sortFoldersFirst(
-            self.items,
+        self.allItems = MediaSourceItemSortComparator.sortFoldersFirst(
+            self.allItems,
             sortBy: selectedSortKey,
             order: selectedSortOrder,
-            detailResolver: { id in
+            detailResolver: { [playbackStore] id in
                 let res = MediaDetailStore.shared.resolution(for: id)
-                let dur = VideoPlaybackStore.shared.records[id]?.duration ?? MediaDetailStore.shared.duration(for: id)
+                let dur = playbackStore.records[id]?.duration ?? MediaDetailStore.shared.duration(for: id)
                 return (res, dur)
             }
         )
+        applyFiltersToSortedItems()
+    }
+
+    /// Filters the pre-sorted `allItems` list by search query, favorite status, and watch status without re-sorting.
+    private func applyFiltersToSortedItems() {
+        let query = trimmedSearchQuery
+        self.items = allItems.filter { item in
+            if !query.isEmpty && !item.name.localizedCaseInsensitiveContains(query) {
+                return false
+            }
+            guard item.type != .folder else { return true }
+            switch favoriteFilter {
+            case .all:
+                break
+            case .favorites:
+                if !favoritesManager.isFavorite(item) { return false }
+            case .notFavorites:
+                if favoritesManager.isFavorite(item) { return false }
+            }
+            switch watchFilter {
+            case .all:
+                return true
+            case .watched:
+                return item.type == .video && playbackStore.isFinished(for: item)
+            case .unwatched:
+                return item.type == .video && !playbackStore.isFinished(for: item)
+            }
+        }
     }
 
     /// Proactively probes duration and resolution metadata for sorting when key requires details.
@@ -298,8 +373,43 @@ public final class TVBrowserViewModel {
     private func advanceGenerationForReload() -> Int {
         loadGeneration += 1
         prefetchTask?.cancel()
+        backgroundPageTask?.cancel()
+        backgroundPageTask = nil
         isLoading = true
         isPaginating = false
         return loadGeneration
+    }
+
+    private func triggerImmediatePaginationIfFiltering() {
+        guard hasActiveFilters, canLoadMore, !isLoading, backgroundPageTask == nil else { return }
+        startBackgroundPaginationIfNeeded(generation: loadGeneration, immediate: true)
+    }
+
+    private func startBackgroundPaginationIfNeeded(generation: Int, immediate: Bool) {
+        guard canLoadMore else { return }
+        backgroundPageTask?.cancel()
+        backgroundPageTask = Task { [weak self] in
+            defer {
+                if let self, generation == self.loadGeneration {
+                    self.backgroundPageTask = nil
+                }
+            }
+            if !immediate {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            while let self,
+                  !Task.isCancelled,
+                  generation == self.loadGeneration,
+                  self.canLoadMore {
+                if self.isPaginating {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    continue
+                }
+                let previousPage = self.currentPage
+                await self.loadNextPage()
+                guard self.currentPage > previousPage else { break }
+                await Task.yield()
+            }
+        }
     }
 }

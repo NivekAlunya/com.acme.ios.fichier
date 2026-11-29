@@ -17,12 +17,15 @@ final class MediaGridViewModel {
     // MARK: - Dependencies
 
     let manager: StorageLocationManager
+    private let favoritesManager: any FavoritesManagerProtocol
+    private let playbackStore: VideoPlaybackStore
 
     // MARK: - Search & Filter State
 
     var searchText = ""
-    var showFavoritesOnly = false
+    var favoriteFilter: FavoriteFilter = .all
     var mediaFilter: MediaFilter = .all
+    var watchFilter: VideoWatchFilter = .all
 
     // MARK: - Selection & Batch Processing State
 
@@ -50,8 +53,14 @@ final class MediaGridViewModel {
 
     // MARK: - Initialization
 
-    init(manager: StorageLocationManager) {
+    init(
+        manager: StorageLocationManager,
+        favoritesManager: any FavoritesManagerProtocol = FavoritesManager.shared,
+        playbackStore: VideoPlaybackStore = .shared
+    ) {
         self.manager = manager
+        self.favoritesManager = favoritesManager
+        self.playbackStore = playbackStore
     }
 
     // MARK: - Directory Identification
@@ -79,8 +88,13 @@ final class MediaGridViewModel {
         var listPictures = searchText.isEmpty ? manager.pictures : manager.pictures.filter {
             $0.name.localizedCaseInsensitiveContains(searchText)
         }
-        if showFavoritesOnly {
-            listPictures = listPictures.filter { FavoritesManager.shared.isFavorite($0) }
+        switch favoriteFilter {
+        case .all:
+            break
+        case .favorites:
+            listPictures = listPictures.filter { favoritesManager.isFavorite(id: $0.id) }
+        case .notFavorites:
+            listPictures = listPictures.filter { !favoritesManager.isFavorite(id: $0.id) }
         }
         switch mediaFilter {
         case .all:
@@ -94,19 +108,47 @@ final class MediaGridViewModel {
             listPictures = listPictures.filter { $0.isPDF }
         #endif
         }
+        switch watchFilter {
+        case .all:
+            break
+        case .watched:
+            listPictures = listPictures.filter {
+                $0.isVideo && playbackStore.isFinished(for: $0)
+            }
+        case .unwatched:
+            listPictures = listPictures.filter {
+                $0.isVideo && !playbackStore.isFinished(for: $0)
+            }
+        }
         let sortedPictures = sortItems(listPictures, by: sortOption)
         return (sortedFolders, sortedPictures)
     }
 
     func mediaSectionHeader(for count: Int) -> LocalizedStringResource {
+        let baseHeader: LocalizedStringResource
         switch mediaFilter {
-        case .all: return .Strings.gallerySectionMediaCount(count)
-        case .photos: return .Strings.gallerySectionPhotosCount(count)
-        case .videos: return .Strings.gallerySectionVideosCount(count)
+        case .all: baseHeader = .Strings.gallerySectionMediaCount(count)
+        case .photos: baseHeader = .Strings.gallerySectionPhotosCount(count)
+        case .videos: baseHeader = .Strings.gallerySectionVideosCount(count)
         #if !os(tvOS)
-        case .documents: return .Strings.gallerySectionDocumentsCount(count)
+        case .documents: baseHeader = .Strings.gallerySectionDocumentsCount(count)
         #endif
         }
+
+        var activeFilterLabels: [String] = []
+        if favoriteFilter != .all {
+            activeFilterLabels.append(String(localized: favoriteFilter.localizedTitle))
+        }
+        if watchFilter != .all {
+            activeFilterLabels.append(String(localized: watchFilter.localizedTitle))
+        }
+        guard !activeFilterLabels.isEmpty else {
+            return baseHeader
+        }
+        return .Strings.gallerySectionFilteredFormat(
+            String(localized: baseHeader),
+            activeFilterLabels.joined(separator: " • ")
+        )
     }
 
     func sortItems(_ items: [MediaItem], by sortOption: SortOption) -> [MediaItem] {
