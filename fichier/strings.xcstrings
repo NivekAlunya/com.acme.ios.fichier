@@ -10460,73 +10460,73 @@
       }
     },
     "gallery_search_prompt": {
-      "comment": "Search bar placeholder in the media gallery",
+      "comment": "Generic search prompt placeholder for media and folders",
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bilder und Ordner suchen"
+            "value": "Suchen…"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search pictures and folders"
+            "value": "Search…"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar imágenes y carpetas"
+            "value": "Buscar…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rechercher des images et des dossiers"
+            "value": "Rechercher…"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cerca immagini e cartelle"
+            "value": "Cerca…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "写真とフォルダを検索"
+            "value": "検索…"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zoek afbeeldingen en mappen"
+            "value": "Zoeken…"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Szukaj zdjęć i folderów"
+            "value": "Szukaj…"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Procurar imagens e pastas"
+            "value": "Pesquisar…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索图片和文件夹"
+            "value": "搜索…"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜尋圖片與檔案夾"
+            "value": "搜尋…"
           }
         }
       }

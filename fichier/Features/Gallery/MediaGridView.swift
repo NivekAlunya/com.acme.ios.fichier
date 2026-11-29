@@ -117,6 +117,8 @@ struct MediaGridView: View {
                 }
             }
         }
+        .tint(FichierTheme.tertiaryAccent)
+        .foregroundStyle(FichierTheme.tertiaryAccent)
     }
 
     private func beginRenameSelected() {
@@ -745,6 +747,8 @@ struct MediaGridView: View {
                                     Label(.Strings.galleryViewModeList, systemImage: "list.bullet").tag(ViewMode.list)
                                 }
                             }
+                            .tint(FichierTheme.accent)
+                            .foregroundStyle(FichierTheme.accent)
                             
                             if viewMode == .grid {
                                 Section(.Strings.galleryMenuGridDensity) {
@@ -754,6 +758,8 @@ struct MediaGridView: View {
                                         }
                                     }
                                 }
+                                .tint(FichierTheme.accent)
+                                .foregroundStyle(FichierTheme.accent)
                             }
                             
                             filterMenuSection
@@ -765,6 +771,8 @@ struct MediaGridView: View {
                                     }
                                 }
                             }
+                            .tint(FichierTheme.secondaryAccent)
+                            .foregroundStyle(FichierTheme.secondaryAccent)
                             
                             Section(.Strings.galleryMenuSlideshow) {
                                 Picker(.Strings.slideshowPickerTransition, selection: $transitionStyle) {
@@ -775,6 +783,8 @@ struct MediaGridView: View {
                                 
                                 SlideshowDurationPickerView(selection: $slideshowInterval)
                             }
+                            .tint(FichierTheme.accent)
+                            .foregroundStyle(FichierTheme.accent)
                             
                             Section(String(localized: .Strings.gallerySectionDiskCache(viewModel.manager.mediaCacheSize))) {
                                 Button(role: .destructive) {

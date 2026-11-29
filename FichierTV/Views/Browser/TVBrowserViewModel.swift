@@ -27,16 +27,19 @@ public final class TVBrowserViewModel {
     public var searchText: String = "" {
         didSet {
             applyFiltersToSortedItems()
+            triggerImmediatePaginationIfFiltering()
         }
     }
     public var favoriteFilter: FavoriteFilter = .all {
         didSet {
             applyFiltersToSortedItems()
+            triggerImmediatePaginationIfFiltering()
         }
     }
     public var watchFilter: VideoWatchFilter = .all {
         didSet {
             applyFiltersToSortedItems()
+            triggerImmediatePaginationIfFiltering()
         }
     }
 
@@ -71,6 +74,7 @@ public final class TVBrowserViewModel {
     private var loadGeneration: Int = 0
     private let pageSize: Int = 40
     private var prefetchTask: Task<Void, Never>?
+    private var backgroundPageTask: Task<Void, Never>?
 
     public var firstItemID: String? {
         items.first?.id
@@ -117,6 +121,7 @@ public final class TVBrowserViewModel {
 
     isolated deinit {
         prefetchTask?.cancel()
+        backgroundPageTask?.cancel()
     }
 
     /// Fetches the initial page of items, loading persisted sort and layout preferences first.
@@ -167,6 +172,7 @@ public final class TVBrowserViewModel {
             applyCurrentSortToItems()
             self.canLoadMore = fetched.count >= pageSize
             prefetchMetadataForSorting()
+            startBackgroundPaginationIfNeeded(generation: activeGeneration, immediate: hasActiveFilters)
         } catch is CancellationError {
             return
         } catch {
@@ -367,8 +373,35 @@ public final class TVBrowserViewModel {
     private func advanceGenerationForReload() -> Int {
         loadGeneration += 1
         prefetchTask?.cancel()
+        backgroundPageTask?.cancel()
         isLoading = true
         isPaginating = false
         return loadGeneration
+    }
+
+    private func triggerImmediatePaginationIfFiltering() {
+        guard hasActiveFilters, canLoadMore, !isLoading else { return }
+        startBackgroundPaginationIfNeeded(generation: loadGeneration, immediate: true)
+    }
+
+    private func startBackgroundPaginationIfNeeded(generation: Int, immediate: Bool) {
+        guard canLoadMore else { return }
+        backgroundPageTask?.cancel()
+        backgroundPageTask = Task { [weak self] in
+            if !immediate {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            while let self,
+                  !Task.isCancelled,
+                  generation == self.loadGeneration,
+                  self.canLoadMore {
+                if self.isPaginating {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    continue
+                }
+                await self.loadNextPage()
+                await Task.yield()
+            }
+        }
     }
 }

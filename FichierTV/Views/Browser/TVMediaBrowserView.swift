@@ -318,36 +318,34 @@ public struct TVMediaBrowserView: View {
             get: { viewModel.searchText },
             set: { viewModel.searchText = $0 }
         )
+        let hasQuery = !viewModel.searchText.isEmpty
         HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-
             TextField(
                 String(localized: .Strings.gallerySearchPrompt),
                 text: searchBinding
             )
-            .textFieldStyle(.plain)
             .autocorrectionDisabled()
+            .frame(maxWidth: 420)
+            .foregroundStyle(hasQuery ? FichierTheme.onAccentDark : Color.primary)
+            .background(
+                hasQuery ? FichierTheme.tertiaryAccent : Color.clear,
+                in: Capsule(style: .continuous)
+            )
             .focused($focusedTarget, equals: .searchField)
             .accessibilityIdentifier("browser_search_field")
 
-            if !viewModel.searchText.isEmpty {
+            if hasQuery {
                 Button {
                     viewModel.searchText = ""
                     focusedTarget = .searchField
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TVControlButtonStyle(isSelected: false))
                 .focused($focusedTarget, equals: .clearSearch)
                 .accessibilityLabel(Text(.Strings.commonCancel))
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .frame(maxWidth: 460)
-        .background(Color.white.opacity(0.10), in: Capsule())
     }
 
     @ViewBuilder
@@ -372,6 +370,8 @@ public struct TVMediaBrowserView: View {
                     )
                 }
             }
+            .tint(FichierTheme.accent)
+            .foregroundStyle(FichierTheme.accent)
 
             Section(.Strings.galleryMenuSortBy) {
                 ForEach(orderedSortKeys, id: \.self) { key in
@@ -385,6 +385,8 @@ public struct TVMediaBrowserView: View {
                     }
                 }
             }
+            .tint(FichierTheme.secondaryAccent)
+            .foregroundStyle(FichierTheme.secondaryAccent)
 
             Section {
                 Button {
@@ -398,6 +400,8 @@ public struct TVMediaBrowserView: View {
                     )
                 }
             }
+            .tint(FichierTheme.secondaryAccent)
+            .foregroundStyle(FichierTheme.secondaryAccent)
 
             Section(.Strings.galleryMenuFilter) {
                 Menu {
@@ -436,6 +440,8 @@ public struct TVMediaBrowserView: View {
                     )
                 }
             }
+            .tint(FichierTheme.tertiaryAccent)
+            .foregroundStyle(FichierTheme.tertiaryAccent)
         } label: {
             Label(
                 String(localized: .Strings.tvBrowserMenuOptions),

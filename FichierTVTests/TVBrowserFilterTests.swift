@@ -108,4 +108,44 @@ struct TVBrowserFilterTests {
         #expect(!viewModel.hasActiveFilters)
         #expect(viewModel.items.count == 4)
     }
+
+    @Test("Auto-fetches remaining pages in background and when search/filters are used")
+    func testAutoPaginationFindsItemsBeyondFirstPage() async throws {
+        let uniqueSuffix = UUID().uuidString
+        let suiteName = "TVBrowserAutoPaginationTests_\(uniqueSuffix)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let items = (0..<55).map { index in
+            MediaSourceItem(
+                id: "page_item_\(index)_\(uniqueSuffix)",
+                name: index == 50 ? "HiddenGem_\(uniqueSuffix).mp4" : String(format: "Item_%02d.mp4", index),
+                path: "/item_\(index).mp4",
+                type: .video
+            )
+        }
+        let source = StubMediaSource(
+            id: "auto_page_\(uniqueSuffix)",
+            supportedSortKeys: [.name],
+            items: items
+        )
+        let viewModel = TVBrowserViewModel(
+            source: source,
+            folder: nil,
+            preferenceStore: StubSortPreferenceStore(),
+            favoritesManager: FavoritesManager(userDefaults: defaults),
+            playbackStore: VideoPlaybackStore(userDefaults: defaults)
+        )
+
+        await viewModel.loadInitial()
+        #expect(viewModel.items.count == 40)
+
+        viewModel.searchText = "HiddenGem"
+        for _ in 0..<20 {
+            if !viewModel.canLoadMore && viewModel.items.count == 1 { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(!viewModel.canLoadMore)
+        #expect(viewModel.items.map(\.name) == ["HiddenGem_\(uniqueSuffix).mp4"])
+    }
 }
