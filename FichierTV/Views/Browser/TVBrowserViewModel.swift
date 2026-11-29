@@ -374,13 +374,14 @@ public final class TVBrowserViewModel {
         loadGeneration += 1
         prefetchTask?.cancel()
         backgroundPageTask?.cancel()
+        backgroundPageTask = nil
         isLoading = true
         isPaginating = false
         return loadGeneration
     }
 
     private func triggerImmediatePaginationIfFiltering() {
-        guard hasActiveFilters, canLoadMore, !isLoading else { return }
+        guard hasActiveFilters, canLoadMore, !isLoading, backgroundPageTask == nil else { return }
         startBackgroundPaginationIfNeeded(generation: loadGeneration, immediate: true)
     }
 
@@ -388,6 +389,11 @@ public final class TVBrowserViewModel {
         guard canLoadMore else { return }
         backgroundPageTask?.cancel()
         backgroundPageTask = Task { [weak self] in
+            defer {
+                if let self, generation == self.loadGeneration {
+                    self.backgroundPageTask = nil
+                }
+            }
             if !immediate {
                 try? await Task.sleep(for: .milliseconds(50))
             }
@@ -399,7 +405,9 @@ public final class TVBrowserViewModel {
                     try? await Task.sleep(for: .milliseconds(50))
                     continue
                 }
+                let previousPage = self.currentPage
                 await self.loadNextPage()
+                guard self.currentPage > previousPage else { break }
                 await Task.yield()
             }
         }

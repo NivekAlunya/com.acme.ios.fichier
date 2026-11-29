@@ -148,4 +148,35 @@ struct TVBrowserFilterTests {
         #expect(!viewModel.canLoadMore)
         #expect(viewModel.items.map(\.name) == ["HiddenGem_\(uniqueSuffix).mp4"])
     }
+
+    @Test("Background pagination stops cleanly when page 2 fetch throws")
+    func testBackgroundPaginationStopsOnFetchError() async throws {
+        let uniqueSuffix = UUID().uuidString
+        let suiteName = "TVBrowserFailingPageTests_\(uniqueSuffix)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let pageZeroItems = (0..<40).map { index in
+            MediaSourceItem(
+                id: "fail_item_\(index)_\(uniqueSuffix)",
+                name: String(format: "Item_%02d.mp4", index),
+                path: "/item_\(index).mp4",
+                type: .video
+            )
+        }
+        let source = StubFailingPageMediaSource(id: "fail_source_\(uniqueSuffix)", pageZeroItems: pageZeroItems)
+        let viewModel = TVBrowserViewModel(
+            source: source,
+            folder: nil,
+            preferenceStore: StubSortPreferenceStore(),
+            favoritesManager: FavoritesManager(userDefaults: defaults),
+            playbackStore: VideoPlaybackStore(userDefaults: defaults)
+        )
+
+        await viewModel.loadInitial()
+        try await Task.sleep(for: .milliseconds(150))
+
+        #expect(await source.pageOneFetchCount == 1)
+        #expect(viewModel.items.count == 40)
+    }
 }
