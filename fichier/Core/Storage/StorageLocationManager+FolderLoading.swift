@@ -86,61 +86,9 @@ extension StorageLocationManager {
             return
         }
 
-        let targetShare = folder.shareName
-        let targetPath = folder.path
-        let targetName = folder.name
-        let isLocal = folder.localURL != nil
-        let isPhotos = folder.locationID == StorageLocation.photosLocationID
-
-        let task = Task { [weak self, worker, localWorker, photosWorker] in
+        let task = Task { [weak self] in
             guard let self else { return }
-            do {
-                try Task.checkCancellation()
-                let subfolders: [MediaItem]
-                let foundPictures: [MediaItem]
-
-                if isLocal {
-                    let (subs, media) = try await localWorker.listContents(at: folder, locationID: folder.connectionID)
-                    subfolders = subs
-                    foundPictures = media
-                } else if isPhotos {
-                    let (subs, media) = try await photosWorker.listContents(at: folder)
-                    subfolders = subs
-                    foundPictures = media
-                } else {
-                    let (subs, media) = try await worker.scanFolder(shareName: targetShare, at: targetPath)
-                    subfolders = subs
-                    foundPictures = media
-                }
-
-                try Task.checkCancellation()
-
-                guard !Task.isCancelled,
-                      self.folderGeneration == expectedGeneration,
-                      self.activeFolderID == targetID else {
-                    return
-                }
-
-                self.currentFolders = subfolders
-                self.pictures = foundPictures
-                self.folderTree = self.updateTreeNodes(in: self.folderTree, targetID: targetID, children: subfolders)
-                self.isLoading = false
-                logi("Folder '\(targetShare)' path '\(targetPath)': \(subfolders.count) subfolders, \(foundPictures.count) items")
-            } catch is CancellationError {
-                // Clean up loading flag only if this folder was not superseded by a newer selection
-                if self.folderGeneration == expectedGeneration, self.activeFolderID == targetID {
-                    self.isLoading = false
-                }
-            } catch {
-                guard !Task.isCancelled,
-                      self.folderGeneration == expectedGeneration,
-                      self.activeFolderID == targetID else {
-                    return
-                }
-                self.errorMessage = String(localized: .Strings.networkingErrorLoadFolderFailed(targetName, error.localizedDescription))
-                self.isLoading = false
-                loge("Error scanning folder \(targetShare)/\(targetPath): \(error.localizedDescription)")
-            }
+            await self.performFolderScan(for: folder, expectedGeneration: expectedGeneration)
         }
 
         loadFolderTask = task
@@ -152,6 +100,51 @@ extension StorageLocationManager {
         if self.folderGeneration == expectedGeneration {
             self.loadFolderTask = nil
         }
+    }
+
+    private func performFolderScan(for folder: MediaItem, expectedGeneration: UInt64) async {
+        let targetID = folder.id
+        do {
+            try Task.checkCancellation()
+            let (subfolders, foundPictures) = try await fetchFolderContents(for: folder)
+            try Task.checkCancellation()
+
+            guard !Task.isCancelled,
+                  folderGeneration == expectedGeneration,
+                  activeFolderID == targetID else {
+                return
+            }
+
+            currentFolders = subfolders
+            pictures = foundPictures
+            folderTree = updateTreeNodes(in: folderTree, targetID: targetID, children: subfolders)
+            isLoading = false
+            logi("Folder '\(folder.shareName)' path '\(folder.path)': \(subfolders.count) subfolders, \(foundPictures.count) items")
+        } catch is CancellationError {
+            // Clean up loading flag only if this folder was not superseded by a newer selection
+            if folderGeneration == expectedGeneration, activeFolderID == targetID {
+                isLoading = false
+            }
+        } catch {
+            guard !Task.isCancelled,
+                  folderGeneration == expectedGeneration,
+                  activeFolderID == targetID else {
+                return
+            }
+            errorMessage = String(localized: .Strings.networkingErrorLoadFolderFailed(folder.name, error.localizedDescription))
+            isLoading = false
+            loge("Error scanning folder \(folder.shareName)/\(folder.path): \(error.localizedDescription)")
+        }
+    }
+
+    private func fetchFolderContents(for folder: MediaItem) async throws -> ([MediaItem], [MediaItem]) {
+        if folder.localURL != nil {
+            return try await localWorker.listContents(at: folder, locationID: folder.connectionID)
+        }
+        if folder.locationID == StorageLocation.photosLocationID {
+            return try await photosWorker.listContents(at: folder)
+        }
+        return try await worker.scanFolder(shareName: folder.shareName, at: folder.path)
     }
 
     private func updateSelectedShareIfNeeded(for folder: MediaItem) {

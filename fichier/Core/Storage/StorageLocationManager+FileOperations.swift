@@ -183,30 +183,46 @@ extension StorageLocationManager {
             return item
         }
         
-        let renamedItem: MediaItem
+        let renamedItem = try await executeStorageRename(item, to: trimmed)
+        migrateRenamedItemMetadata(from: item, to: renamedItem)
+        updateRenamedItemInLists(from: item, to: renamedItem)
+        if item.isDirectory {
+            await updateFolderHierarchyAfterRename(from: item, to: renamedItem)
+        }
+        return renamedItem
+    }
+
+    private func executeStorageRename(_ item: MediaItem, to newName: String) async throws -> MediaItem {
         if item.localURL != nil {
-            renamedItem = try await localWorker.renameItem(item, to: trimmed)
-            await MediaCacheManager.shared.migrateThumbnailCache(from: item, to: renamedItem)
+            let renamed = try await localWorker.renameItem(item, to: newName)
+            await MediaCacheManager.shared.migrateThumbnailCache(from: item, to: renamed)
             let oldMemoryKey = "\(item.id)_thumb" as NSString
-            let newMemoryKey = "\(renamedItem.id)_thumb" as NSString
+            let newMemoryKey = "\(renamed.id)_thumb" as NSString
             if let memCached = worker.getCachedThumbnail(forKey: oldMemoryKey) {
                 worker.cacheThumbnail(memCached, forKey: newMemoryKey)
             }
-        } else if !item.shareName.isEmpty {
-            renamedItem = try await worker.renameItem(item, to: trimmed)
-        } else {
-            throw FileOperationError.unsupportedStorage
+            return renamed
         }
+        if !item.shareName.isEmpty {
+            return try await worker.renameItem(item, to: newName)
+        }
+        throw FileOperationError.unsupportedStorage
+    }
 
-        // Migrate metadata detail and video resume positions
+    private func migrateRenamedItemMetadata(from item: MediaItem, to renamedItem: MediaItem) {
         if let detail = MediaDetailStore.shared.cachedDetail(for: item.id) {
             MediaDetailStore.shared.registerDetail(detail, for: renamedItem.id)
         }
         if item.isVideo {
             VideoPlaybackStore.shared.migratePosition(from: item.id, to: renamedItem.id)
         }
-        
-        // Update in-place in pictures and currentFolders to preserve scroll position
+        if FavoritesManager.shared.isFavorite(item) {
+            FavoritesManager.shared.toggleFavorite(item)
+            FavoritesManager.shared.toggleFavorite(renamedItem)
+        }
+    }
+
+    private func updateRenamedItemInLists(from item: MediaItem, to renamedItem: MediaItem) {
         withAnimation(.snappy) {
             if let idx = self.pictures.firstIndex(where: { $0.id == item.id }) {
                 self.pictures[idx] = renamedItem
@@ -215,45 +231,36 @@ extension StorageLocationManager {
                 self.currentFolders[idx] = renamedItem
             }
         }
-
         self.thumbnailVersions[renamedItem.id, default: 0] += 1
-        
-        // Update favorite if present
-        if FavoritesManager.shared.isFavorite(item) {
-            FavoritesManager.shared.toggleFavorite(item)
-            FavoritesManager.shared.toggleFavorite(renamedItem)
-        }
-        
-        if item.isDirectory {
-            self.folderTree = renameNodeInTree(in: self.folderTree, targetID: item.id, renamedItem: renamedItem)
-            if let currentSelected = self.selectedFolder {
-                if currentSelected.id == item.id {
-                    self.selectedFolder = renamedItem
-                } else if currentSelected.path.hasPrefix(item.path + "/") {
-                    let relativeSuffix = String(currentSelected.path.dropFirst(item.path.count + 1))
-                    let newSelectedPath = "\(renamedItem.path)/\(relativeSuffix)"
-                    let newSelectedURL = renamedItem.localURL?.appendingPathComponent(relativeSuffix, isDirectory: true)
-                    self.selectedFolder = MediaItem(
-                        locationID: currentSelected.locationID,
-                        name: currentSelected.name,
-                        rootName: currentSelected.rootName,
-                        path: newSelectedPath,
-                        isDirectory: currentSelected.isDirectory,
-                        size: currentSelected.size,
-                        modifiedDate: currentSelected.modifiedDate,
-                        children: currentSelected.children,
-                        localURL: newSelectedURL,
-                        phAssetIdentifier: currentSelected.phAssetIdentifier,
-                        isMediaVideo: currentSelected.isMediaVideo,
-                        folderIconName: currentSelected.folderIconName
-                    )
-                }
+    }
+
+    private func updateFolderHierarchyAfterRename(from item: MediaItem, to renamedItem: MediaItem) async {
+        self.folderTree = renameNodeInTree(in: self.folderTree, targetID: item.id, renamedItem: renamedItem)
+        if let currentSelected = self.selectedFolder {
+            if currentSelected.id == item.id {
+                self.selectedFolder = renamedItem
+            } else if currentSelected.path.hasPrefix(item.path + "/") {
+                let relativeSuffix = String(currentSelected.path.dropFirst(item.path.count + 1))
+                let newSelectedPath = "\(renamedItem.path)/\(relativeSuffix)"
+                let newSelectedURL = renamedItem.localURL?.appendingPathComponent(relativeSuffix, isDirectory: true)
+                self.selectedFolder = MediaItem(
+                    locationID: currentSelected.locationID,
+                    name: currentSelected.name,
+                    rootName: currentSelected.rootName,
+                    path: newSelectedPath,
+                    isDirectory: currentSelected.isDirectory,
+                    size: currentSelected.size,
+                    modifiedDate: currentSelected.modifiedDate,
+                    children: currentSelected.children,
+                    localURL: newSelectedURL,
+                    phAssetIdentifier: currentSelected.phAssetIdentifier,
+                    isMediaVideo: currentSelected.isMediaVideo,
+                    folderIconName: currentSelected.folderIconName
+                )
             }
-            recordMutation()
-            await refreshExpandedTreeBranches()
         }
-        
-        return renamedItem
+        recordMutation()
+        await refreshExpandedTreeBranches()
     }
     
     /// Recursively renames a directory node inside the hierarchical folder tree and updates descendant paths.

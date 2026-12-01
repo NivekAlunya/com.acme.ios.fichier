@@ -153,40 +153,35 @@ final class MediaGridViewModel {
 
     func sortItems(_ items: [MediaItem], by sortOption: SortOption) -> [MediaItem] {
         switch sortOption {
-        case .nameAsc:
-            return items.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        case .nameDesc:
-            return items.sorted { $0.name.localizedStandardCompare($1.name) == .orderedDescending }
-        case .dateDesc:
-            return items.sorted { ($0.modifiedDate ?? .distantPast) > ($1.modifiedDate ?? .distantPast) }
-        case .dateAsc:
-            return items.sorted { ($0.modifiedDate ?? .distantPast) < ($1.modifiedDate ?? .distantPast) }
-        case .sizeDesc:
-            return items.sorted { $0.size > $1.size }
-        case .sizeAsc:
-            return items.sorted { $0.size < $1.size }
-        case .kindAsc:
-            return items.sorted { lhs, rhs in
-                if lhs.kindRank != rhs.kindRank {
-                    return lhs.kindRank < rhs.kindRank
-                }
-                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        case .nameAsc, .nameDesc:
+            let order: ComparisonResult = sortOption == .nameAsc ? .orderedAscending : .orderedDescending
+            return items.sorted { $0.name.localizedStandardCompare($1.name) == order }
+        case .dateAsc, .dateDesc:
+            let ascending = sortOption == .dateAsc
+            return items.sorted {
+                let lhsDate = $0.modifiedDate ?? .distantPast
+                let rhsDate = $1.modifiedDate ?? .distantPast
+                return ascending ? lhsDate < rhsDate : lhsDate > rhsDate
             }
-        case .kindDesc:
-            return items.sorted { lhs, rhs in
-                if lhs.kindRank != rhs.kindRank {
-                    return lhs.kindRank > rhs.kindRank
-                }
-                return lhs.name.localizedStandardCompare(rhs.name) == .orderedDescending
+        case .sizeAsc, .sizeDesc:
+            let ascending = sortOption == .sizeAsc
+            return items.sorted { ascending ? $0.size < $1.size : $0.size > $1.size }
+        case .kindAsc, .kindDesc:
+            return sortByKind(items, ascending: sortOption == .kindAsc)
+        case .resolutionAsc, .resolutionDesc:
+            return sortByNumericMetric(items, ascending: sortOption == .resolutionAsc) { Double($0.pixelResolution) }
+        case .durationAsc, .durationDesc:
+            return sortByNumericMetric(items, ascending: sortOption == .durationAsc) { $0.durationSeconds }
+        }
+    }
+
+    private func sortByKind(_ items: [MediaItem], ascending: Bool) -> [MediaItem] {
+        let tieOrder: ComparisonResult = ascending ? .orderedAscending : .orderedDescending
+        return items.sorted { lhs, rhs in
+            if lhs.kindRank != rhs.kindRank {
+                return ascending ? lhs.kindRank < rhs.kindRank : lhs.kindRank > rhs.kindRank
             }
-        case .resolutionDesc:
-            return sortByNumericMetric(items, ascending: false) { Double($0.pixelResolution) }
-        case .resolutionAsc:
-            return sortByNumericMetric(items, ascending: true) { Double($0.pixelResolution) }
-        case .durationDesc:
-            return sortByNumericMetric(items, ascending: false) { $0.durationSeconds }
-        case .durationAsc:
-            return sortByNumericMetric(items, ascending: true) { $0.durationSeconds }
+            return lhs.name.localizedStandardCompare(rhs.name) == tieOrder
         }
     }
 
@@ -292,62 +287,12 @@ final class MediaGridViewModel {
         batchTask?.cancel()
 
         batchTask = Task { @MainActor in
-            var completedCount = 0
-            var savedCount = 0
-            var failedCount = 0
-            let total = items.count
-
-            if total == 1, let item = items.first {
-                batchProgressMessage = String(localized: .Strings.galleryDownloadStartingItem(item.name))
-                let throttler = DownloadProgressThrottler()
-                let success = await Self.saveSingleMediaItemToPhotos(item, manager: manager) { bytes, totalBytes in
-                    Task {
-                        guard await throttler.shouldReport(bytes: bytes, total: totalBytes) else { return }
-                        await MainActor.run {
-                            guard totalBytes > 0 else { return }
-                            let readStr = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-                            let totalStr = ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
-                            let percent = (Double(bytes) / Double(totalBytes)).formatted(.percent.precision(.fractionLength(0)))
-                            self.batchProgressMessage = String(localized: .Strings.galleryDownloadProgressBytes(readStr, totalStr, percent))
-                        }
-                    }
-                }
-                completedCount = 1
-                if success {
-                    savedCount = 1
-                } else {
-                    failedCount = 1
-                }
+            let outcome: (saved: Int, failed: Int)
+            if items.count == 1, let item = items.first {
+                let success = await saveSingleItemToPhotos(item)
+                outcome = (success ? 1 : 0, success ? 0 : 1)
             } else {
-                await withTaskGroup(of: Bool.self) { group in
-                    var iterator = items.makeIterator()
-                    let maxConcurrent = 3
-
-                    for _ in 0..<min(maxConcurrent, total) {
-                        if let nextItem = iterator.next() {
-                            group.addTask { [manager = self.manager] in
-                                await Self.saveSingleMediaItemToPhotos(nextItem, manager: manager)
-                            }
-                        }
-                    }
-
-                    while let success = await group.next() {
-                        guard !Task.isCancelled else { break }
-                        completedCount += 1
-                        if success {
-                            savedCount += 1
-                        } else {
-                            failedCount += 1
-                        }
-                        batchProgressMessage = String(localized: .Strings.galleryBatchSavingToPhotos(completedCount, total))
-
-                        if let nextItem = iterator.next() {
-                            group.addTask { [manager = self.manager] in
-                                await Self.saveSingleMediaItemToPhotos(nextItem, manager: manager)
-                            }
-                        }
-                    }
-                }
+                outcome = await saveMultipleItemsToPhotos(items)
             }
 
             guard !Task.isCancelled else {
@@ -360,14 +305,14 @@ final class MediaGridViewModel {
             batchProgressMessage = nil
 
             let toastMessage: String
-            if failedCount > 0 && savedCount > 0 {
-                toastMessage = String(localized: .Strings.gallerySavedToPhotosPartial(savedCount, total))
-            } else if failedCount > 0 && savedCount == 0 {
+            if outcome.failed > 0 && outcome.saved > 0 {
+                toastMessage = String(localized: .Strings.gallerySavedToPhotosPartial(outcome.saved, items.count))
+            } else if outcome.failed > 0 && outcome.saved == 0 {
                 toastMessage = String(localized: .Strings.gallerySavedToPhotosFailed)
             } else {
-                toastMessage = savedCount == 1
+                toastMessage = outcome.saved == 1
                     ? String(localized: .Strings.gallerySavedToPhotosSingle)
-                    : String(localized: .Strings.gallerySavedToPhotosMultiple(savedCount))
+                    : String(localized: .Strings.gallerySavedToPhotosMultiple(outcome.saved))
             }
 
             withAnimation {
@@ -376,6 +321,130 @@ final class MediaGridViewModel {
             }
             showToastMessage(toastMessage)
         }
+    }
+
+    private func saveSingleItemToPhotos(_ item: MediaItem) async -> Bool {
+        batchProgressMessage = String(localized: .Strings.galleryDownloadStartingItem(item.name))
+        let throttler = DownloadProgressThrottler()
+        return await Self.saveSingleMediaItemToPhotos(item, manager: manager) { bytes, totalBytes in
+            Task {
+                guard await throttler.shouldReport(bytes: bytes, total: totalBytes) else { return }
+                await MainActor.run {
+                    guard let progress = Self.formatByteProgress(bytes: bytes, totalBytes: totalBytes) else { return }
+                    self.batchProgressMessage = String(localized: .Strings.galleryDownloadProgressBytes(
+                        progress.readStr,
+                        progress.totalStr,
+                        progress.percent
+                    ))
+                }
+            }
+        }
+    }
+
+    private func saveMultipleItemsToPhotos(_ items: [MediaItem]) async -> (saved: Int, failed: Int) {
+        var completedCount = 0
+        var savedCount = 0
+        var failedCount = 0
+        let total = items.count
+
+        await withTaskGroup(of: Bool.self) { group in
+            var iterator = items.makeIterator()
+            let maxConcurrent = 3
+
+            for _ in 0..<min(maxConcurrent, total) {
+                if let nextItem = iterator.next() {
+                    group.addTask { [manager = self.manager] in
+                        await Self.saveSingleMediaItemToPhotos(nextItem, manager: manager)
+                    }
+                }
+            }
+
+            while let success = await group.next() {
+                guard !Task.isCancelled else { break }
+                completedCount += 1
+                if success {
+                    savedCount += 1
+                } else {
+                    failedCount += 1
+                }
+                batchProgressMessage = String(localized: .Strings.galleryBatchSavingToPhotos(completedCount, total))
+
+                if let nextItem = iterator.next() {
+                    group.addTask { [manager = self.manager] in
+                        await Self.saveSingleMediaItemToPhotos(nextItem, manager: manager)
+                    }
+                }
+            }
+        }
+        return (savedCount, failedCount)
+    }
+
+    private func downloadSingleItemToFile(_ item: MediaItem) async -> [URL] {
+        batchProgressMessage = String(localized: .Strings.galleryDownloadStartingItem(item.name))
+        let throttler = DownloadProgressThrottler()
+        do {
+            let url = try await manager.downloadItemToFile(for: item) { bytes, totalBytes in
+                Task {
+                    guard await throttler.shouldReport(bytes: bytes, total: totalBytes) else { return }
+                    await MainActor.run {
+                        guard let progress = Self.formatByteProgress(bytes: bytes, totalBytes: totalBytes) else { return }
+                        self.batchProgressMessage = String(localized: .Strings.galleryDownloadProgressBytes(
+                            progress.readStr,
+                            progress.totalStr,
+                            progress.percent
+                        ))
+                    }
+                }
+            }
+            return [url]
+        } catch {
+            loge("Failed to download \(item.name) to file: \(error.localizedDescription)")
+            return []
+        }
+    }
+
+    private func downloadMultipleItemsToFiles(_ items: [MediaItem]) async -> [URL] {
+        var downloadedURLs: [URL] = []
+        let total = items.count
+
+        for (index, item) in items.enumerated() {
+            guard !Task.isCancelled else { break }
+            batchProgressMessage = String(localized: .Strings.galleryDownloadBatchItemTitle(index + 1, total, item.name))
+            let throttler = DownloadProgressThrottler()
+            do {
+                let url = try await manager.downloadItemToFile(for: item) { bytes, totalBytes in
+                    Task {
+                        guard await throttler.shouldReport(bytes: bytes, total: totalBytes) else { return }
+                        await MainActor.run {
+                            guard let progress = Self.formatByteProgress(bytes: bytes, totalBytes: totalBytes) else { return }
+                            self.batchProgressMessage = String(localized: .Strings.galleryDownloadBatchItemDetail(
+                                index + 1,
+                                total,
+                                item.name,
+                                progress.readStr,
+                                progress.totalStr,
+                                progress.percent
+                            ))
+                        }
+                    }
+                }
+                downloadedURLs.append(url)
+            } catch {
+                loge("Failed to download \(item.name) to file: \(error.localizedDescription)")
+            }
+        }
+        return downloadedURLs
+    }
+
+    private static func formatByteProgress(
+        bytes: Int64,
+        totalBytes: Int64
+    ) -> (readStr: String, totalStr: String, percent: String)? {
+        guard totalBytes > 0 else { return nil }
+        let readStr = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        let totalStr = ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
+        let percent = (Double(bytes) / Double(totalBytes)).formatted(.percent.precision(.fractionLength(0)))
+        return (readStr, totalStr, percent)
     }
 
     /// Saves an individual media item (image or video) to the system Photos library.
@@ -429,52 +498,11 @@ final class MediaGridViewModel {
         batchTask?.cancel()
 
         batchTask = Task { @MainActor in
-            var downloadedURLs: [URL] = []
-            let total = items.count
-
-            if total == 1, let item = items.first {
-                batchProgressMessage = String(localized: .Strings.galleryDownloadStartingItem(item.name))
-                let throttler = DownloadProgressThrottler()
-                do {
-                    let url = try await manager.downloadItemToFile(for: item) { bytes, totalBytes in
-                        Task {
-                            guard await throttler.shouldReport(bytes: bytes, total: totalBytes) else { return }
-                            await MainActor.run {
-                                guard totalBytes > 0 else { return }
-                                let readStr = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-                                let totalStr = ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
-                                let percent = (Double(bytes) / Double(totalBytes)).formatted(.percent.precision(.fractionLength(0)))
-                                self.batchProgressMessage = String(localized: .Strings.galleryDownloadProgressBytes(readStr, totalStr, percent))
-                            }
-                        }
-                    }
-                    downloadedURLs.append(url)
-                } catch {
-                    loge("Failed to download \(item.name) to file: \(error.localizedDescription)")
-                }
+            let downloadedURLs: [URL]
+            if items.count == 1, let item = items.first {
+                downloadedURLs = await downloadSingleItemToFile(item)
             } else {
-                for (index, item) in items.enumerated() {
-                    guard !Task.isCancelled else { break }
-                    batchProgressMessage = String(localized: .Strings.galleryDownloadBatchItemTitle(index + 1, total, item.name))
-                    let throttler = DownloadProgressThrottler()
-                    do {
-                        let url = try await manager.downloadItemToFile(for: item) { bytes, totalBytes in
-                            Task {
-                                guard await throttler.shouldReport(bytes: bytes, total: totalBytes) else { return }
-                                await MainActor.run {
-                                    guard totalBytes > 0 else { return }
-                                    let readStr = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-                                    let totalStr = ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
-                                    let percent = (Double(bytes) / Double(totalBytes)).formatted(.percent.precision(.fractionLength(0)))
-                                    self.batchProgressMessage = String(localized: .Strings.galleryDownloadBatchItemDetail(index + 1, total, item.name, readStr, totalStr, percent))
-                                }
-                            }
-                        }
-                        downloadedURLs.append(url)
-                    } catch {
-                        loge("Failed to download \(item.name) to file: \(error.localizedDescription)")
-                    }
-                }
+                downloadedURLs = await downloadMultipleItemsToFiles(items)
             }
 
             guard !Task.isCancelled else {

@@ -22,6 +22,17 @@ extension TVVideoPlayerViewModel {
         }
     }
 
+    private static let buttonKindByFocusTarget: [TVVideoOverlayFocusTarget: TVVideoPlayerButtonKind] = [
+        .previous: .previous,
+        .playPause: .playPause,
+        .next: .next,
+        .switchEngine: .switchEngine,
+        .chapters: .chapters,
+        .tracks: .tracks,
+        .speed: .speed,
+        .pip: .pip
+    ]
+
     /// Synchronizes ViewModel row/button focus tracking with native tvOS Focus Engine changes.
     public func syncFocusTarget(_ target: TVVideoOverlayFocusTarget?) {
         resetInactivityTimer()
@@ -31,33 +42,11 @@ extension TVVideoPlayerViewModel {
             cancelScrub()
         }
 
-        switch target {
-        case .progress:
+        if target == .progress {
             activeFocusRow = .progress
-        case .previous:
+        } else if let buttonKind = Self.buttonKindByFocusTarget[target] {
             activeFocusRow = .buttons
-            activeFocusedButton = .previous
-        case .playPause:
-            activeFocusRow = .buttons
-            activeFocusedButton = .playPause
-        case .next:
-            activeFocusRow = .buttons
-            activeFocusedButton = .next
-        case .switchEngine:
-            activeFocusRow = .buttons
-            activeFocusedButton = .switchEngine
-        case .chapters:
-            activeFocusRow = .buttons
-            activeFocusedButton = .chapters
-        case .tracks:
-            activeFocusRow = .buttons
-            activeFocusedButton = .tracks
-        case .speed:
-            activeFocusRow = .buttons
-            activeFocusedButton = .speed
-        case .pip:
-            activeFocusRow = .buttons
-            activeFocusedButton = .pip
+            activeFocusedButton = buttonKind
         }
     }
 

@@ -137,26 +137,10 @@ public final class TVBrowserViewModel {
         currentPage = 0
         canLoadMore = true
 
-        if !hasLoadedSavedPreference {
-            hasLoadedSavedPreference = true
-            if let saved = await preferenceStore.preference(for: source.id),
-               activeGeneration == self.loadGeneration,
-               !hasUserChangedSort,
-               source.supportedSortKeys.contains(saved.key) {
-                self.selectedSortKey = saved.key
-                self.selectedSortOrder = saved.order
-            }
-        }
+        await loadInitialSortPreferenceIfNeeded(activeGeneration: activeGeneration)
         guard activeGeneration == self.loadGeneration, !Task.isCancelled else { return }
 
-        if !hasLoadedSavedLayout {
-            hasLoadedSavedLayout = true
-            if let savedLayout = await layoutPreferenceStore.layout(for: source.id),
-               activeGeneration == self.loadGeneration,
-               !hasUserChangedLayout {
-                self.selectedLayout = savedLayout
-            }
-        }
+        await loadInitialLayoutPreferenceIfNeeded(activeGeneration: activeGeneration)
         guard activeGeneration == self.loadGeneration, !Task.isCancelled else { return }
 
         do {
@@ -178,6 +162,28 @@ public final class TVBrowserViewModel {
         } catch {
             guard activeGeneration == self.loadGeneration, !Task.isCancelled else { return }
             self.errorMessage = error.localizedDescription
+        }
+    }
+
+    private func loadInitialSortPreferenceIfNeeded(activeGeneration: Int) async {
+        guard !hasLoadedSavedPreference else { return }
+        hasLoadedSavedPreference = true
+        if let saved = await preferenceStore.preference(for: source.id),
+           activeGeneration == self.loadGeneration,
+           !hasUserChangedSort,
+           source.supportedSortKeys.contains(saved.key) {
+            self.selectedSortKey = saved.key
+            self.selectedSortOrder = saved.order
+        }
+    }
+
+    private func loadInitialLayoutPreferenceIfNeeded(activeGeneration: Int) async {
+        guard !hasLoadedSavedLayout else { return }
+        hasLoadedSavedLayout = true
+        if let savedLayout = await layoutPreferenceStore.layout(for: source.id),
+           activeGeneration == self.loadGeneration,
+           !hasUserChangedLayout {
+            self.selectedLayout = savedLayout
         }
     }
 

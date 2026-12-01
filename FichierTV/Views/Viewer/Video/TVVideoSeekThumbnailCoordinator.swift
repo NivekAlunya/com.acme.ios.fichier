@@ -129,15 +129,12 @@ public final class TVVideoSeekThumbnailCoordinator {
             latestThumbnailRequest = nil
 
             if let cachedImage = cachedBucketImages[bucketKey] {
-                if !Task.isCancelled, activeTargetProvider() != nil,
-                   latestThumbnailBucket == targetBucket {
-                    seekThumbnailState = TVSeekThumbnailState(
-                        targetTime: activeTargetProvider() ?? request.targetTime,
-                        bucketTime: targetBucket,
-                        image: cachedImage,
-                        isLoading: false
-                    )
-                }
+                applyCachedBucketImage(
+                    cachedImage,
+                    request: request,
+                    targetBucket: targetBucket,
+                    activeTargetProvider: activeTargetProvider
+                )
                 continue
             }
 
@@ -148,24 +145,12 @@ public final class TVVideoSeekThumbnailCoordinator {
                 storeCachedBucketImage(decoded, forBucketKey: bucketKey)
             }
 
-            if let activeTarget = activeTargetProvider() {
-                let activeBucket = TVSeekThumbnailService.bucketTimestamp(targetTime: activeTarget, duration: duration)
-                if activeBucket == targetBucket {
-                    seekThumbnailState = TVSeekThumbnailState(
-                        targetTime: activeTarget,
-                        bucketTime: targetBucket,
-                        image: decoded,
-                        isLoading: false
-                    )
-                } else if let decoded {
-                    seekThumbnailState = TVSeekThumbnailState(
-                        targetTime: activeTarget,
-                        bucketTime: activeBucket,
-                        image: decoded,
-                        isLoading: true
-                    )
-                }
-            }
+            publishGeneratedThumbnail(
+                decoded,
+                targetBucket: targetBucket,
+                duration: duration,
+                activeTargetProvider: activeTargetProvider
+            )
 
             if latestThumbnailRequest != nil {
                 let cooldownDuration: Duration
@@ -179,6 +164,50 @@ public final class TVVideoSeekThumbnailCoordinator {
         }
 
         thumbnailWorkerTask = nil
+    }
+
+    private func applyCachedBucketImage(
+        _ cachedImage: UIImage,
+        request: TVSeekThumbnailRequest,
+        targetBucket: Double,
+        activeTargetProvider: @MainActor () -> Double?
+    ) {
+        guard !Task.isCancelled,
+              let activeTarget = activeTargetProvider(),
+              latestThumbnailBucket == targetBucket else {
+            return
+        }
+        seekThumbnailState = TVSeekThumbnailState(
+            targetTime: activeTarget,
+            bucketTime: targetBucket,
+            image: cachedImage,
+            isLoading: false
+        )
+    }
+
+    private func publishGeneratedThumbnail(
+        _ decoded: UIImage?,
+        targetBucket: Double,
+        duration: Double,
+        activeTargetProvider: @MainActor () -> Double?
+    ) {
+        guard let activeTarget = activeTargetProvider() else { return }
+        let activeBucket = TVSeekThumbnailService.bucketTimestamp(targetTime: activeTarget, duration: duration)
+        if activeBucket == targetBucket {
+            seekThumbnailState = TVSeekThumbnailState(
+                targetTime: activeTarget,
+                bucketTime: targetBucket,
+                image: decoded,
+                isLoading: false
+            )
+        } else if let decoded {
+            seekThumbnailState = TVSeekThumbnailState(
+                targetTime: activeTarget,
+                bucketTime: activeBucket,
+                image: decoded,
+                isLoading: true
+            )
+        }
     }
 
     private func storeCachedBucketImage(_ image: UIImage, forBucketKey key: Int) {

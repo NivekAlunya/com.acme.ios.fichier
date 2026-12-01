@@ -251,6 +251,11 @@ public final class TVVideoPlayerViewModel {
     // MARK: - Engine Setup & Fallback
 
     private func setupEngineCallbacks() {
+        setupNativeEngineCallbacks()
+        setupExtendedEngineCallbacks()
+    }
+
+    private func setupNativeEngineCallbacks() {
         nativeEngine.onError = { [weak self] error in
             guard let self, self.activeEngineKind == .native else { return }
             self.attemptEngineFallback(from: .native, failedError: error)
@@ -261,12 +266,7 @@ public final class TVVideoPlayerViewModel {
         }
         nativeEngine.onStateUpdate = { [weak self] state in
             guard let self, self.activeEngineKind == .native else { return }
-            self.playbackState = state
-            self.isPlaying = self.nativeEngine.isPlaying
-            if state == .playing {
-                self.resetInactivityTimer()
-            }
-            self.publishNowPlaying(force: true)
+            self.handleEngineStateUpdate(state, isPlaying: self.nativeEngine.isPlaying)
         }
         nativeEngine.onTimeUpdate = { [weak self] time in
             guard let self, self.activeEngineKind == .native else { return }
@@ -286,7 +286,9 @@ public final class TVVideoPlayerViewModel {
             guard let self, self.activeEngineKind == .native else { return }
             self.availableChapters = self.nativeEngine.availableChapters
         }
+    }
 
+    private func setupExtendedEngineCallbacks() {
         extendedEngine.onError = { [weak self] error in
             guard let self, self.activeEngineKind == .extended else { return }
             self.attemptEngineFallback(from: .extended, failedError: error)
@@ -297,12 +299,7 @@ public final class TVVideoPlayerViewModel {
         }
         extendedEngine.onStateUpdate = { [weak self] state in
             guard let self, self.activeEngineKind == .extended else { return }
-            self.playbackState = state
-            self.isPlaying = self.extendedEngine.isPlaying
-            if state == .playing {
-                self.resetInactivityTimer()
-            }
-            self.publishNowPlaying(force: true)
+            self.handleEngineStateUpdate(state, isPlaying: self.extendedEngine.isPlaying)
         }
         extendedEngine.onTimeUpdate = { [weak self] time in
             guard let self, self.activeEngineKind == .extended else { return }
@@ -322,6 +319,15 @@ public final class TVVideoPlayerViewModel {
             guard let self, self.activeEngineKind == .extended else { return }
             self.availableChapters = self.extendedEngine.availableChapters
         }
+    }
+
+    private func handleEngineStateUpdate(_ state: PlayerPlaybackState, isPlaying: Bool) {
+        self.playbackState = state
+        self.isPlaying = isPlaying
+        if state == .playing {
+            self.resetInactivityTimer()
+        }
+        self.publishNowPlaying(force: true)
     }
 
     private func handlePlaybackCompletion() {

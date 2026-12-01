@@ -66,47 +66,47 @@ struct FolderPickerSheetView: View {
     /// Validates whether a given folder can accept the items to move.
     private func isDestinationValid(_ folder: MediaItem) -> Bool {
         guard !itemsToMove.isEmpty else { return false }
-        
-        // Ensure destination matches storage type and share boundary
+        guard matchesDestinationStorage(folder) else { return false }
+        guard !itemsToMove.contains(where: { $0.id == folder.id }) else { return false }
+        guard !isFolderInsideMovingDirectory(folder) else { return false }
+        return !areAllItemsAlreadyInFolder(folder)
+    }
+
+    private func matchesDestinationStorage(_ folder: MediaItem) -> Bool {
         if folder.localURL != nil {
-            guard itemsToMove.allSatisfy({ $0.localURL != nil }) else { return false }
-        } else if !folder.shareName.isEmpty {
-            guard itemsToMove.allSatisfy({
-                $0.localURL == nil && $0.shareName == folder.shareName && $0.locationID == folder.locationID
-            }) else {
-                return false
-            }
-        } else {
-            return false
+            return itemsToMove.allSatisfy { $0.localURL != nil }
         }
-        
-        // 1. Cannot move directly onto an item that is being moved
-        if itemsToMove.contains(where: { $0.id == folder.id }) {
-            return false
+        guard !folder.shareName.isEmpty else { return false }
+        return itemsToMove.allSatisfy {
+            $0.localURL == nil && $0.shareName == folder.shareName && $0.locationID == folder.locationID
         }
-        
-        // 2. If moving directories, cannot move into self or any descendant
+    }
+
+    private func isFolderInsideMovingDirectory(_ folder: MediaItem) -> Bool {
         for movingItem in itemsToMove where movingItem.isDirectory {
             if let movingURL = movingItem.localURL, let folderURL = folder.localURL {
                 let movingPath = movingURL.standardizedFileURL.path
                 let standardizedFolderPath = folderURL.standardizedFileURL.path
                 if standardizedFolderPath == movingPath || standardizedFolderPath.hasPrefix(movingPath + "/") {
-                    return false
+                    return true
                 }
             } else if movingItem.shareName == folder.shareName && movingItem.locationID == folder.locationID {
                 let movingPath = movingItem.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
                 let folderPath = folder.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
                 if folderPath == movingPath || folderPath.hasPrefix(movingPath + "/") {
-                    return false
+                    return true
                 }
             }
         }
-        
-        // 3. Cannot move if all items are already located in this folder
-        let allAlreadyInDestination = itemsToMove.allSatisfy { item in
+        return false
+    }
+
+    private func areAllItemsAlreadyInFolder(_ folder: MediaItem) -> Bool {
+        itemsToMove.allSatisfy { item in
             if let itemURL = item.localURL, let folderURL = folder.localURL {
                 return itemURL.deletingLastPathComponent().standardizedFileURL.path == folderURL.standardizedFileURL.path
-            } else if item.shareName == folder.shareName && item.locationID == folder.locationID {
+            }
+            if item.shareName == folder.shareName && item.locationID == folder.locationID {
                 let itemParent = (item.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")) as NSString).deletingLastPathComponent
                 let normalizedParent = (itemParent == "." ? "" : itemParent)
                 let normalizedFolder = folder.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -114,11 +114,6 @@ struct FolderPickerSheetView: View {
             }
             return false
         }
-        if allAlreadyInDestination {
-            return false
-        }
-        
-        return true
     }
     
     /// Flattens the visible tree nodes based on current expansion state.

@@ -213,22 +213,10 @@ extension VideoPlayerController {
                 resumePlaying: resumePlaying,
                 engine: engine,
                 onBuffering: { [weak self] buffering in
-                    guard let self else { return }
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        if buffering {
-                            self.cancelAutoHideTimer()
-                            self.playbackState = .buffering
-                        } else if self.engine?.isPlaying == true {
-                            self.playbackState = .playing
-                        }
-                    }
+                    self?.applySeekBufferingState(buffering, isActivelyPlaying: self?.engine?.isPlaying == true)
                 },
                 onComplete: { [weak self] in
-                    guard let self else { return }
-                    if resumePlaying {
-                        self.playbackState = .playing
-                    }
-                    self.scheduleControlsAutoHide()
+                    self?.applySeekCompletion(resumePlaying: resumePlaying)
                 }
             )
         } else {
@@ -237,25 +225,34 @@ extension VideoPlayerController {
                 resumePlaying: resumePlaying,
                 player: player,
                 onBuffering: { [weak self] buffering in
-                    guard let self else { return }
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        if buffering {
-                            self.cancelAutoHideTimer()
-                            self.playbackState = .buffering
-                        } else if self.player?.timeControlStatus == .playing {
-                            self.playbackState = .playing
-                        }
-                    }
+                    self?.applySeekBufferingState(
+                        buffering,
+                        isActivelyPlaying: self?.player?.timeControlStatus == .playing
+                    )
                 },
                 onComplete: { [weak self] in
-                    guard let self else { return }
-                    if resumePlaying {
-                        self.playbackState = .playing
-                    }
-                    self.scheduleControlsAutoHide()
+                    self?.applySeekCompletion(resumePlaying: resumePlaying)
                 }
             )
         }
+    }
+
+    private func applySeekBufferingState(_ buffering: Bool, isActivelyPlaying: Bool) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            if buffering {
+                cancelAutoHideTimer()
+                playbackState = .buffering
+            } else if isActivelyPlaying {
+                playbackState = .playing
+            }
+        }
+    }
+
+    private func applySeekCompletion(resumePlaying: Bool) {
+        if resumePlaying {
+            playbackState = .playing
+        }
+        scheduleControlsAutoHide()
     }
 
     /// Callback from timeline scrubber when the user finishes dragging.

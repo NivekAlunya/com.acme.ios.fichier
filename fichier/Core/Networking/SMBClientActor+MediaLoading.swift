@@ -23,79 +23,105 @@ extension SMBClientActor {
         expectedFolderID: String? = nil,
         maxDimension: CGFloat = MediaCacheManager.standardThumbnailDimension
     ) async -> UIImage? {
-        if Task.isCancelled || item.isVideo { return nil }
-        if let expected = expectedFolderID, let active = activeFolderID, expected != active {
-            return nil
-        }
+        guard isThumbnailRequestValid(item: item, expectedFolderID: expectedFolderID) else { return nil }
 
-        // 1. In-Memory RAM Cache check (Tier 1) - unified across all view modes
         let memoryCacheKey = "\(item.id)_thumb" as NSString
-        let legacyMemoryKey = "\(item.id)_thumb_\(Int(maxDimension))" as NSString
-        if let cached = thumbnailCache.object(forKey: memoryCacheKey) ?? thumbnailCache.object(forKey: legacyMemoryKey) {
-            return cached
-        }
-
-        // 2. Persistent On-Disk Cache check (Tier 2 - Bypasses Wi-Fi / SMB completely!)
         let (diskKey, fallbackKey, legacyKey) = MediaCacheManager.shared.thumbnailKeys(
             for: item.shareName,
             path: item.path,
             dimension: maxDimension,
             connectionID: item.connectionID
         )
-        if let diskCached = MediaCacheManager.shared.getThumbnail(for: diskKey, fallbackKey: fallbackKey, legacyKey: legacyKey) {
-            thumbnailCache.setObject(diskCached, forKey: memoryCacheKey)
-            return diskCached
+
+        if let cached = cachedThumbnail(
+            itemID: item.id,
+            maxDimension: maxDimension,
+            memoryCacheKey: memoryCacheKey,
+            diskKeys: (diskKey, fallbackKey, legacyKey)
+        ) {
+            return cached
         }
 
-        if Task.isCancelled { return nil }
-        if let expected = expectedFolderID, let active = activeFolderID, expected != active {
-            return nil
-        }
-
-        guard let client else { return nil }
+        guard isThumbnailRequestValid(item: item, expectedFolderID: expectedFolderID),
+              let client else { return nil }
 
         do {
-            // Photo Thumbnail Handling via FichierKit SMBClientProtocol
             let data = try await client.readFileData(
                 share: item.shareName,
                 path: item.smbRelativePath,
                 maxBytes: Self.maxThumbnailDownloadBytes
             )
-            if Task.isCancelled { return nil }
-            if let expected = expectedFolderID, let active = activeFolderID, expected != active {
-                return nil
-            }
-
-            // Extract and cache metadata immediately while image bytes are in memory
-            if metadataCache.object(forKey: item.id as NSString) == nil {
-                let meta = ImageMetadataExtractor.extract(from: data, fileName: item.name, fileSize: item.formattedSize)
-                metadataCache.setObject(PictureEXIFBox(meta), forKey: item.id as NSString)
-                if let dims = meta.dimensions {
-                    Task { @MainActor in
-                        MediaDetailStore.shared.registerDetail(dims, for: item.id)
-                    }
-                }
-            }
-
-            // Offload CPU-bound image downsampling and disk caching off the actor lock
-            let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
-                guard let decoded = SMBImageLoader.decodeDownsampledImage(from: data, maxPixelSize: MediaCacheManager.standardThumbnailDimension) ?? AnimatedImageDecoder.decode(from: data) else {
-                    return nil
-                }
-                MediaCacheManager.shared.saveThumbnail(decoded, for: diskKey)
-                return decoded
-            }.value
-
-            if let image {
-                thumbnailCache.setObject(image, forKey: memoryCacheKey)
-            }
-            return image
+            guard isThumbnailRequestValid(item: item, expectedFolderID: expectedFolderID) else { return nil }
+            cacheImageMetadataIfNeeded(from: data, for: item)
+            return await decodeAndCacheThumbnail(from: data, diskKey: diskKey, memoryCacheKey: memoryCacheKey)
         } catch {
             if !Task.isCancelled {
                 loge("Failed to load thumbnail at \(item.shareName)/\(item.path): \(error.localizedDescription)")
             }
             return nil
         }
+    }
+
+    private func isThumbnailRequestValid(item: MediaItem, expectedFolderID: String?) -> Bool {
+        if Task.isCancelled || item.isVideo { return false }
+        if let expected = expectedFolderID, let active = activeFolderID, expected != active {
+            return false
+        }
+        return true
+    }
+
+    private func cachedThumbnail(
+        itemID: String,
+        maxDimension: CGFloat,
+        memoryCacheKey: NSString,
+        diskKeys: (diskKey: String, fallbackKey: String?, legacyKey: String?)
+    ) -> UIImage? {
+        let legacyMemoryKey = "\(itemID)_thumb_\(Int(maxDimension))" as NSString
+        if let cached = thumbnailCache.object(forKey: memoryCacheKey) ?? thumbnailCache.object(forKey: legacyMemoryKey) {
+            return cached
+        }
+        if let diskCached = MediaCacheManager.shared.getThumbnail(
+            for: diskKeys.diskKey,
+            fallbackKey: diskKeys.fallbackKey,
+            legacyKey: diskKeys.legacyKey
+        ) {
+            thumbnailCache.setObject(diskCached, forKey: memoryCacheKey)
+            return diskCached
+        }
+        return nil
+    }
+
+    private func cacheImageMetadataIfNeeded(from data: Data, for item: MediaItem) {
+        guard metadataCache.object(forKey: item.id as NSString) == nil else { return }
+        let meta = ImageMetadataExtractor.extract(from: data, fileName: item.name, fileSize: item.formattedSize)
+        metadataCache.setObject(PictureEXIFBox(meta), forKey: item.id as NSString)
+        if let dims = meta.dimensions {
+            Task { @MainActor in
+                MediaDetailStore.shared.registerDetail(dims, for: item.id)
+            }
+        }
+    }
+
+    private func decodeAndCacheThumbnail(
+        from data: Data,
+        diskKey: String,
+        memoryCacheKey: NSString
+    ) async -> UIImage? {
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let decoded = SMBImageLoader.decodeDownsampledImage(
+                from: data,
+                maxPixelSize: MediaCacheManager.standardThumbnailDimension
+            ) ?? AnimatedImageDecoder.decode(from: data) else {
+                return nil
+            }
+            MediaCacheManager.shared.saveThumbnail(decoded, for: diskKey)
+            return decoded
+        }.value
+
+        if let image {
+            thumbnailCache.setObject(image, forKey: memoryCacheKey)
+        }
+        return image
     }
 
     /// Attempts fast-path prefix thumbnail generation for linearized / web-optimized PDFs.
