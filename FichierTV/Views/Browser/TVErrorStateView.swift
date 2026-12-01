@@ -4,9 +4,11 @@
 //
 
 import SwiftUI
+import FichierKit
 
 /// Error state display presenting failure details alongside a Retry button and optional Back button.
 public struct TVErrorStateView: View {
+    @Environment(\.fichierTheme) private var theme
     public let message: String
     public let onBack: (() -> Void)?
     public let onRetry: () -> Void
@@ -48,6 +50,7 @@ public struct TVErrorStateView: View {
                     Label(.Strings.commonRetry, systemImage: "arrow.clockwise")
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(theme.onAccentDark)
                 .accessibilityLabel(Text(.Strings.commonRetry))
             }
         }

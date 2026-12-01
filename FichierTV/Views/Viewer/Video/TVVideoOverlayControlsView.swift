@@ -201,7 +201,7 @@ public struct TVVideoOverlayControlsView: View {
             let isVLC = engineKind == .extended
             Text(isVLC ? "VLC" : "NATIVE")
                 .font(.system(size: 16, weight: .heavy, design: .monospaced))
-                .foregroundStyle(.white)
+                .foregroundStyle(theme.onAccentDark)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(

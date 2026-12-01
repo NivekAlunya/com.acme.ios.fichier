@@ -61,6 +61,7 @@ public struct TVPhotosRootView: View {
                 }
             }
             .buttonStyle(.borderedProminent)
+            .foregroundStyle(theme.onAccentDark)
             .accessibilityLabel(Text(.Strings.tvPhotosGrantAccessAccessibility))
         }
         .focusSection()
