@@ -12,6 +12,8 @@ import FichierKit
 /// - Top row displaying the video title, playlist position (`1 of 12`), and formatted file size.
 /// - Bottom row embedding `VideoTimelineBar` for interactive progress tracking and timeline scrubbing.
 public struct VideoPlayerBottomBarView: View {
+    @Environment(\.fichierTheme) private var theme
+
     /// Active video player controller.
     public var controller: VideoPlayerController
     
@@ -48,7 +50,7 @@ public struct VideoPlayerBottomBarView: View {
                 currentTime: controller.currentPlaybackSeconds,
                 duration: controller.totalDurationSeconds,
                 chapters: controller.availableChapters,
-                tintColor: controller.engineKind == .extended ? FichierTheme.tertiaryAccent : FichierTheme.secondaryAccent,
+                tintColor: controller.engineKind == .extended ? theme.playerTertiaryAccent : theme.playerSecondaryAccent,
                 onSeek: { targetSeconds in
                     controller.onTimelineSeek(targetSeconds: targetSeconds)
                 },

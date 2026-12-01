@@ -4,20 +4,22 @@
 //
 //
 
+import FichierKit
 import SwiftUI
 
 /// Non-focusable floating 16:9 thumbnail preview card positioned along the video timeline.
 public struct TVSeekThumbnailPreviewCardView: View {
+    @Environment(\.fichierTheme) private var theme
     public let thumbnailState: TVSeekThumbnailState
     public let duration: Double
     public let detailLabel: String?
-    public let tintColor: Color
+    public let tintColor: Color?
 
     public init(
         thumbnailState: TVSeekThumbnailState,
         duration: Double,
         detailLabel: String? = nil,
-        tintColor: Color = FichierTheme.secondaryAccent
+        tintColor: Color? = nil
     ) {
         self.thumbnailState = thumbnailState
         self.duration = duration
@@ -89,7 +91,7 @@ public struct TVSeekThumbnailPreviewCardView: View {
                     if let detailLabel, !detailLabel.isEmpty {
                         Text(detailLabel)
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(tintColor)
+                            .foregroundStyle(tintColor ?? theme.playerSecondaryAccent)
                             .lineLimit(1)
                     }
                 }

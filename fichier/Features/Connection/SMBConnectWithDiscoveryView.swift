@@ -15,6 +15,7 @@ import FichierKit
 /// 4. Validates connection against `StorageLocationManager` and dismisses upon successful authentication.
 struct SMBConnectWithDiscoveryView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.fichierTheme) private var theme
 
     @State private var viewModel: SMBConnectViewModel
 
@@ -52,7 +53,7 @@ struct SMBConnectWithDiscoveryView: View {
                             } label: {
                                 HStack {
                                     Image(systemName: "macmini.fill")
-                                        .foregroundColor(FichierTheme.accent)
+                                        .foregroundColor(theme.accent)
                                         .font(.title3)
                                     
                                     VStack(alignment: .leading, spacing: 2) {
@@ -75,7 +76,7 @@ struct SMBConnectWithDiscoveryView: View {
                                     
                                     if let ipv4 = host.resolvedHost, viewModel.selectedHost == ipv4 {
                                         Image(systemName: "checkmark.circle.fill")
-                                            .foregroundColor(FichierTheme.accent)
+                                            .foregroundColor(theme.accent)
                                     }
                                 }
                             }

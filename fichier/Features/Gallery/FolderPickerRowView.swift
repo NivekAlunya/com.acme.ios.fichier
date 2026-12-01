@@ -8,6 +8,8 @@ import FichierKit
 
 /// Row view displaying a selectable folder node within `FolderPickerSheetView`.
 struct FolderPickerRowView: View {
+    @Environment(\.fichierTheme) private var theme
+
     /// The folder item represented by this row.
     let folder: MediaItem
     
@@ -66,7 +68,7 @@ struct FolderPickerRowView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: isSelected ? "folder.fill" : "folder")
-                        .foregroundColor(isEnabled ? (isSelected ? FichierTheme.accent : .accentColor) : .secondary)
+                        .foregroundColor(isEnabled ? (isSelected ? theme.accent : .accentColor) : .secondary)
                         .font(.system(size: 18))
                     
                     Text(folder.name.isEmpty ? folder.rootName : folder.name)
@@ -79,7 +81,7 @@ struct FolderPickerRowView: View {
                     if isSelected {
                         Image(systemName: "checkmark")
                             .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(FichierTheme.accent)
+                            .foregroundColor(theme.accent)
                     }
                 }
             }

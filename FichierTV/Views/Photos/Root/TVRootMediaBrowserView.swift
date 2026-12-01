@@ -13,6 +13,7 @@ import FichierKit
 public struct TVRootMediaBrowserView: View {
     @State private var selectedSection: TVRootSection = .photos
     @State private var navigationPath = NavigationPath()
+    @State private var isShowingThemeSettings = false
     @FocusState private var isNavigationBarFocused: Bool
 
     public init() {}
@@ -38,6 +39,17 @@ public struct TVRootMediaBrowserView: View {
                     .pickerStyle(.segmented)
                     .focused($isNavigationBarFocused)
                 }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isShowingThemeSettings = true
+                    } label: {
+                        Label(.Strings.settingsThemeSkin, systemImage: "paintpalette")
+                    }
+                }
+            }
+            .sheet(isPresented: $isShowingThemeSettings) {
+                TVThemeSettingsView()
             }
             .navigationDestination(for: TVNavigationDestination.self) { destination in
                 switch destination {

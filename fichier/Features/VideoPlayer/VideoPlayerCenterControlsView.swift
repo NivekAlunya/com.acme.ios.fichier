@@ -14,6 +14,8 @@ import FichierKit
 /// - Descriptive error notification with a retry button upon failure.
 /// - Unified transport cluster: 15s Backward (42pt), Play/Pause/Replay (64pt), and 15s Forward (42pt) buttons.
 public struct VideoPlayerCenterControlsView: View {
+    @Environment(\.fichierTheme) private var theme
+
     /// Two-way reference to the active video player controller.
     public var controller: VideoPlayerController
     
@@ -68,7 +70,8 @@ public struct VideoPlayerCenterControlsView: View {
                         controller.setupPlayer(for: controller.currentItem)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(FichierTheme.secondaryAccent)
+                    .tint(theme.playerSecondaryAccent)
+                    .foregroundStyle(theme.onAccentDark)
                     .accessibilityLabel(Text(.Strings.videoPlayerControlRetryLoading))
                 }
                 .transition(.opacity)

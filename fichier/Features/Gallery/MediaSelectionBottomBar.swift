@@ -14,6 +14,8 @@ import FichierKit
 /// - Batch system share sheet dispatch.
 /// - Progress indicator capsule displaying live background download/export status with an optional cancel button.
 struct MediaSelectionBottomBar: View {
+    @Environment(\.fichierTheme) private var theme
+
     /// Number of items currently checked in the selection set.
     let selectedCount: Int
     
@@ -184,7 +186,7 @@ struct MediaSelectionBottomBar: View {
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(selectedCount > 0 ? FichierTheme.accent : Color.secondary)
+                        .foregroundStyle(selectedCount > 0 ? theme.accent : Color.secondary)
                         .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.plain)

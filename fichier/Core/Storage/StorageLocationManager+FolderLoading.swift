@@ -21,17 +21,31 @@ extension StorageLocationManager {
 
     // MARK: - Select Folder & Load Both Subfolders + Pictures
 
+    /// Refreshes the currently selected folder in place without clearing existing items first.
+    ///
+    /// Preserves the `ScrollView`/`List` content during `.refreshable` pull-to-refresh so SwiftUI
+    /// does not collapse the scroll container and cancel the refresh task.
+    public func refreshCurrentFolder() async {
+        if let folder = selectedFolder {
+            await selectAndLoadFolder(folder, clearExistingItems: false)
+        } else {
+            await refreshSharesAndFolders()
+        }
+    }
+
     /// Selects a folder item and asynchronously enumerates its child subfolders and media files.
     ///
     /// ### Concurrency and Invalidation Strategy
     /// 1. Advances `folderGeneration` and cancels any ongoing `loadFolderTask` to prioritize the new user action.
-    /// 2. Clears the existing `pictures` and `currentFolders` collections to cause obsolete UI
+    /// 2. Optionally clears the existing `pictures` and `currentFolders` collections to cause obsolete UI
     ///    cells to unmount and drop their active thumbnail generation tasks.
     /// 3. Signals the `worker` actor with the new `activeFolderID` to discard queued thumbnail requests.
     /// 4. Checks cooperative task cancellation and `folderGeneration` before committing state.
     ///
-    /// - Parameter folder: The folder item to browse.
-    public func selectAndLoadFolder(_ folder: MediaItem) async {
+    /// - Parameters:
+    ///   - folder: The folder item to browse.
+    ///   - clearExistingItems: Whether to clear `pictures` and `currentFolders` before loading (`true` for navigation, `false` for in-place refresh).
+    public func selectAndLoadFolder(_ folder: MediaItem, clearExistingItems: Bool = true) async {
         // Record this folder as the last active selection for the current location
         if let locID = currentLocation?.id, !locID.isEmpty {
             lastSelectedFolderPerLocation[locID] = folder
@@ -68,10 +82,12 @@ extension StorageLocationManager {
         isLoading = true
         errorMessage = nil
 
-        // 3. Immediately clear out previous items so thumbnail views unmount
-        // and cancel their ongoing thumbnail tasks in SwiftUI
-        pictures = []
-        currentFolders = []
+        // 3. Immediately clear out previous items when navigating to a new folder
+        // so thumbnail views unmount and cancel their ongoing thumbnail tasks in SwiftUI.
+        if clearExistingItems {
+            pictures = []
+            currentFolders = []
+        }
 
         // 4. Notify worker actor of active folder change to immediately invalidate pending thumbnails
         await worker.setActiveFolder(id: folder.id)

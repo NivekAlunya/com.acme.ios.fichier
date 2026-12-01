@@ -24,6 +24,7 @@ public struct VideoPlayerTopBarView: View {
     
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.fichierTheme) private var theme
     @State private var pendingDownloadKind: DownloadActionKind?
     
     /// Designated public initializer.
@@ -119,12 +120,12 @@ public struct VideoPlayerTopBarView: View {
         let isVLC = controller.engineKind == .extended
         return Text(isVLC ? "VLC" : "NATIVE")
             .font(.system(size: 10, weight: .heavy, design: .monospaced))
-            .foregroundStyle(.white)
+            .foregroundStyle(theme.onAccentDark)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(
                 Capsule()
-                    .fill((isVLC ? FichierTheme.tertiaryAccent : FichierTheme.secondaryAccent).opacity(0.85))
+                    .fill((isVLC ? theme.playerTertiaryAccent : theme.playerSecondaryAccent).opacity(0.85))
                     .overlay(
                         Capsule()
                             .strokeBorder(Color.white.opacity(0.25), lineWidth: 0.5)
@@ -495,7 +496,7 @@ public struct VideoPlayerTopBarView: View {
         } label: {
             Text(isVLC ? "VLC" : "AV")
                 .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(isVLC ? FichierTheme.tertiaryAccent : FichierTheme.secondaryAccent)
+                .foregroundStyle(isVLC ? theme.playerTertiaryAccent : theme.playerSecondaryAccent)
                 .frame(width: 30, height: 30)
                 .background(
                     Circle()

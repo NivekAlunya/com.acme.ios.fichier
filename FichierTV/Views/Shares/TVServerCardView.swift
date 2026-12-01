@@ -9,6 +9,7 @@ import FichierKit
 
 /// Visual card content presenting an SMB server's name, host, and live reachability badge.
 public struct TVServerCardView: View {
+    @Environment(\.fichierTheme) private var theme
     public let card: ServerCardItem
 
     public init(card: ServerCardItem) {
@@ -81,11 +82,11 @@ public struct TVServerCardView: View {
     private var statusColor: Color {
         switch card.status {
         case .online:
-            return FichierTheme.secondaryAccent
+            return theme.secondaryAccent
         case .offline:
             return .red
         case .connecting:
-            return FichierTheme.tertiaryAccent
+            return theme.tertiaryAccent
         case .unknown:
             return .gray
         }

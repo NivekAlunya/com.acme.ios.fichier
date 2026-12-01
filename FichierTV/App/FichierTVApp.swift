@@ -10,6 +10,8 @@ import FichierKit
 /// tvOS application entry point.
 @main
 public struct FichierTVApp: App {
+    @State private var themeStore = FichierThemeStore.shared
+
     public init() {
         // According to Apple's BSD Sockets & Multitasking documentation:
         // "By default, a SIGPIPE signal is sent to the process when a write to a socket or pipe fails
@@ -26,6 +28,7 @@ public struct FichierTVApp: App {
     public var body: some Scene {
         WindowGroup {
             TVRootMediaBrowserView()
+                .fichierThemeRoot(store: themeStore)
         }
     }
 }

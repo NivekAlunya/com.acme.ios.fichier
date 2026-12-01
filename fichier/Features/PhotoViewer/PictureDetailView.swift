@@ -19,6 +19,7 @@ import FichierKit
 /// - **Hardware Keyboard Support**: Complete iPad / Mac keyboard shortcuts (Arrow keys, Space for play/pause, `F` for favorite, `I` for info, `Esc` to close).
 public struct PictureDetailView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.fichierTheme) private var theme
 
     @State private var viewModel: PictureDetailViewModel
     
@@ -183,7 +184,7 @@ public struct PictureDetailView: View {
                     Spacer().frame(height: 70)
                     HStack(spacing: 10) {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(FichierTheme.secondaryAccent)
+                            .foregroundColor(theme.playerSecondaryAccent)
                         Text(message)
                             .font(.subheadline.bold())
                             .foregroundColor(.white)

@@ -12,19 +12,24 @@ public struct TVVideoScrubberView: View {
     public let duration: Double
     public let scrubbingTime: Double?
     public let isFocused: Bool
-    public let tintColor: Color
+    public let tintColor: Color?
     public let chapters: [PlayerChapter]
     public let seekThumbnailState: TVSeekThumbnailState?
     public let previewBubbleLabel: String?
     public let showsPreviewBubble: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.fichierTheme) private var theme
+
+    private var resolvedTintColor: Color {
+        tintColor ?? theme.playerSecondaryAccent
+    }
 
     public init(
         currentTime: Double,
         duration: Double,
         scrubbingTime: Double?,
         isFocused: Bool,
-        tintColor: Color = FichierTheme.secondaryAccent,
+        tintColor: Color? = nil,
         chapters: [PlayerChapter] = [],
         seekThumbnailState: TVSeekThumbnailState? = nil,
         previewBubbleLabel: String? = nil,
@@ -58,7 +63,7 @@ public struct TVVideoScrubberView: View {
                         thumbnailState: seekThumbnailState,
                         duration: duration,
                         detailLabel: previewBubbleLabel ?? String(localized: .Strings.tapToSeek),
-                        tintColor: tintColor
+                        tintColor: resolvedTintColor
                     )
                 } else {
                     previewTimestampBubble(time: scrubbingTime)
@@ -84,7 +89,7 @@ public struct TVVideoScrubberView: View {
                     }
 
                     Capsule()
-                        .fill(scrubbingTime != nil ? tintColor : (isFocused ? tintColor : Color.white))
+                        .fill(scrubbingTime != nil ? resolvedTintColor : (isFocused ? resolvedTintColor : Color.white))
                         .frame(width: proxy.size.width * progressRatio, height: isFocused ? 14 : 8)
 
                     if isFocused || scrubbingTime != nil {
@@ -103,7 +108,7 @@ public struct TVVideoScrubberView: View {
                 Text(formatTimestamp(displayTime))
                     .font(.caption)
                     .fontWeight(.medium)
-                    .foregroundStyle(scrubbingTime != nil ? tintColor : .white)
+                    .foregroundStyle(scrubbingTime != nil ? resolvedTintColor : .white)
 
                 Spacer()
 
@@ -130,7 +135,7 @@ public struct TVVideoScrubberView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(.ultraThinMaterial, in: Capsule())
-            .foregroundStyle(tintColor)
+            .foregroundStyle(resolvedTintColor)
             .shadow(radius: 6)
     }
 

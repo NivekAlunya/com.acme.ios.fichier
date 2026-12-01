@@ -21,6 +21,7 @@ import FichierKit
 /// - **Hardware Keyboard Support**: Complete iPad / Mac shortcuts (`Esc` to dismiss, `B` to toggle book mode, Arrow keys to turn pages).
 struct PDFDetailView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.fichierTheme) private var theme
 
     @State private var viewModel: PDFDetailViewModel
 
@@ -396,6 +397,7 @@ struct PDFDetailView: View {
                     viewModel.retryLoad()
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(theme.onAccentDark)
             }
             .padding(.top, 8)
         }

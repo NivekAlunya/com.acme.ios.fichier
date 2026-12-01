@@ -32,6 +32,7 @@ public struct TVMediaGridItemView: View {
     @State private var mediaDetail: String?
 
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.fichierTheme) private var theme
 
     private var displayedDetail: String? {
         _ = MediaDetailStore.shared.revision
@@ -81,7 +82,7 @@ public struct TVMediaGridItemView: View {
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(
-                        isFocused ? FichierTheme.secondaryAccent : Color.white.opacity(0.14),
+                        isFocused ? theme.secondaryAccent : Color.white.opacity(0.14),
                         lineWidth: isFocused ? 3 : 1
                     )
             }
@@ -127,7 +128,7 @@ public struct TVMediaGridItemView: View {
             if isVideoFinished {
                 Image(systemName: "checkmark")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(FichierTheme.secondaryAccent)
+                    .foregroundStyle(theme.secondaryAccent)
             }
         }
         .padding(.horizontal, 6)
@@ -184,7 +185,7 @@ public struct TVMediaGridItemView: View {
         .foregroundColor(.white)
         .padding(.horizontal, 5)
         .padding(.vertical, 2)
-        .background((item.type == .folder ? FichierTheme.carbon : info.color).opacity(0.88), in: RoundedRectangle(cornerRadius: 6))
+        .background((item.type == .folder ? theme.carbon : info.color).opacity(0.88), in: RoundedRectangle(cornerRadius: 6))
     }
 
     @ViewBuilder
@@ -192,7 +193,7 @@ public struct TVMediaGridItemView: View {
         if item.type == .video, case .inProgress(let progress) = VideoPlaybackStore.shared.status(for: item), progress > 0 {
             ProgressView(value: min(max(progress, 0), 1))
                 .progressViewStyle(.linear)
-                .tint(FichierTheme.tertiaryAccent)
+                .tint(theme.tertiaryAccent)
                 .background(Color.black.opacity(0.35))
         }
     }

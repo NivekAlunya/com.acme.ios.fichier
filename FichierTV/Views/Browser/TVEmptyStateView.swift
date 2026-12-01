@@ -4,9 +4,11 @@
 //
 
 import SwiftUI
+import FichierKit
 
 /// Empty state display shown when a folder or album contains no items.
 public struct TVEmptyStateView: View {
+    @Environment(\.fichierTheme) private var theme
     public let message: String
     public let isShares: Bool
     public let onBack: () -> Void
@@ -40,6 +42,7 @@ public struct TVEmptyStateView: View {
                     Label(.Strings.commonBack, systemImage: "chevron.left")
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(theme.onAccentDark)
                 .accessibilityLabel(Text(.Strings.commonGoBack))
             }
         }

@@ -21,6 +21,7 @@ struct FolderCardView: View {
     @State private var thumbnail: UIImage?
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.fichierTheme) private var theme
 
     private var cardBackground: Color {
         colorScheme == .dark ? Color.white.opacity(0.08) : Color(white: 0.96)
@@ -72,10 +73,10 @@ struct FolderCardView: View {
                 .clipped()
         } else {
             ZStack {
-                FichierTheme.accent.opacity(0.14)
+                theme.accent.opacity(0.14)
                 Image(systemName: folder.folderIconName ?? "folder.fill")
                     .font(.largeTitle)
-                    .foregroundStyle(FichierTheme.accent.gradient)
+                    .foregroundStyle(theme.accent.gradient)
             }
         }
     }

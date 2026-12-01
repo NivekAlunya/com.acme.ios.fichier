@@ -18,6 +18,8 @@ import FichierKit
 /// Features include folder import via security-scoped bookmarks, swipe-to-delete removal,
 /// connection progress spinners, and quick access to application settings.
 public struct LocationsSidebarView: View {
+    @Environment(\.fichierTheme) private var theme
+
     /// Binding controlling presentation of the new SMB connection sheet.
     @Binding var showingAddRemote: Bool
     
@@ -87,6 +89,7 @@ public struct LocationsSidebarView: View {
                             Text(.Strings.sidebarMenuAddLocation)
                         }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(theme.onAccentDark)
                     }
                 } else {
                     ForEach(viewModel.sidebarItems) { item in
@@ -225,7 +228,7 @@ public struct LocationsSidebarView: View {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: location.systemIcon)
-                        .foregroundColor(location.iconColor)
+                        .foregroundColor(location.iconColor(for: theme))
                         .font(.title3)
                         .frame(width: 28)
                     
@@ -256,7 +259,7 @@ public struct LocationsSidebarView: View {
                 if location.kind == .smb {
                     HStack(spacing: 8) {
                         Circle()
-                            .fill(FichierTheme.secondaryAccent)
+                            .fill(theme.secondaryAccent)
                             .frame(width: 8, height: 8)
                         
                         Button {
@@ -273,7 +276,7 @@ public struct LocationsSidebarView: View {
                     }
                 } else {
                     Circle()
-                        .fill(FichierTheme.secondaryAccent)
+                        .fill(theme.secondaryAccent)
                         .frame(width: 8, height: 8)
                 }
             }

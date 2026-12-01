@@ -16,6 +16,8 @@ import FichierKit
 /// - Save to camera roll button (disabled when viewing local Photos library assets).
 /// - Native SwiftUI `ShareLink` export.
 public struct PictureViewerBottomBarView: View {
+    @Environment(\.fichierTheme) private var theme
+
     /// Indicates whether the collection contains more than one photo, enabling navigation arrows.
     public let hasMultiplePictures: Bool
     
@@ -119,7 +121,7 @@ public struct PictureViewerBottomBarView: View {
                 } label: {
                     Image(systemName: isPlayingSlideshow ? "pause.fill" : "play.fill")
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(isPlayingSlideshow ? FichierTheme.tertiaryAccent : (hasMultiplePictures ? Color.white : Color.white.opacity(0.35)))
+                        .foregroundStyle(isPlayingSlideshow ? theme.playerTertiaryAccent : (hasMultiplePictures ? Color.white : Color.white.opacity(0.35)))
                         .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.plain)

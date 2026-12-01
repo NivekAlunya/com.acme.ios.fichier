@@ -12,6 +12,8 @@ import FichierKit
 /// 1. **Playback Resume Notification**: Indicates the restored timestamp with an interactive "Restart" pill button.
 /// 2. **Save to Camera Roll Confirmation**: Displays a checkmark badge when video export completes.
 public struct VideoPlayerToastBannerView: View {
+    @Environment(\.fichierTheme) private var theme
+
     /// Two-way reference to the active video player controller.
     public var controller: VideoPlayerController
     
@@ -23,7 +25,7 @@ public struct VideoPlayerToastBannerView: View {
     }
     
     private var engineTintColor: Color {
-        controller.engineKind == .extended ? FichierTheme.tertiaryAccent : FichierTheme.secondaryAccent
+        controller.engineKind == .extended ? theme.playerTertiaryAccent : theme.playerSecondaryAccent
     }
     
     public var body: some View {

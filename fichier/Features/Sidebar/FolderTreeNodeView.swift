@@ -13,6 +13,8 @@ import FichierKit
 /// - Tapping the row selects the folder, loads its pictures and child directories, and animates tree expansion.
 /// - Recursively instantiates `FolderTreeNodeView` for every expanded child node with indented indentation (`level`).
 struct FolderTreeNodeView: View {
+    @Environment(\.fichierTheme) private var theme
+
     /// The media item folder represented by this tree node.
     let node: MediaItem
     
@@ -86,7 +88,7 @@ struct FolderTreeNodeView: View {
         if node.locationID == StorageLocation.photosLocationID {
             return isSelected ? .pink : .secondary
         }
-        return isSelected ? FichierTheme.accent : .accentColor
+        return isSelected ? theme.accent : .accentColor
     }
     
     /// Display name of the folder node, using "/" for the root container level.
@@ -146,7 +148,7 @@ struct FolderTreeNodeView: View {
             }
             .buttonStyle(.plain)
         }
-        .listRowBackground(isSelected ? FichierTheme.accent.opacity(0.16) : Color.clear)
+        .listRowBackground(isSelected ? theme.accent.opacity(0.16) : Color.clear)
         .task(id: isExpanded) {
             if isExpanded && node.children == nil {
                 await manager.loadSubfoldersForTree(at: node)

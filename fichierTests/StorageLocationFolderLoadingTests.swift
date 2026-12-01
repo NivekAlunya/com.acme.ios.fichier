@@ -240,5 +240,62 @@ struct StorageLocationFolderLoadingTests {
         #expect(!manager.isConnected)
         #expect(manager.errorMessage != nil)
     }
+
+    @Test("refreshCurrentFolder preserves existing items while reloading and updates when scan completes")
+    func refreshCurrentFolderPreservesExistingItemsWhileLoading() async {
+        let initialItem = MediaSourceItem(
+            id: "pic-1",
+            name: "initial.jpg",
+            path: "Media/Photos/initial.jpg",
+            type: .image,
+            size: 100,
+            smbShare: "Media",
+            smbPath: "Photos/initial.jpg"
+        )
+        let updatedItem = MediaSourceItem(
+            id: "pic-2",
+            name: "updated.jpg",
+            path: "Media/Photos/updated.jpg",
+            type: .image,
+            size: 200,
+            smbShare: "Media",
+            smbPath: "Photos/updated.jpg"
+        )
+        let client = MockSMBClient(
+            directoryContents: [
+                "Media/Photos": [initialItem]
+            ]
+        )
+        let (manager, suiteName, defaults) = await makeConnectedSMBManager(client: client, shares: ["Media"])
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let folder = MediaItem(
+            locationID: "alice@nas.local",
+            name: "Photos",
+            rootName: "Media",
+            path: "/Photos",
+            isDirectory: true
+        )
+        await manager.selectAndLoadFolder(folder)
+        #expect(manager.pictures.map(\.name) == ["initial.jpg"])
+
+        await client.updateDirectoryContents([updatedItem], forKey: "Media/Photos")
+        await client.armDirectoryGate(forKey: "Media/Photos")
+
+        let refreshTask = Task {
+            await manager.refreshCurrentFolder()
+        }
+        await client.waitUntilDirectoryFetchStarts(forKey: "Media/Photos")
+
+        // Existing items must remain visible while refresh is in flight
+        #expect(manager.isLoading)
+        #expect(manager.pictures.map(\.name) == ["initial.jpg"])
+
+        await client.releaseDirectoryGate(forKey: "Media/Photos")
+        await refreshTask.value
+
+        #expect(!manager.isLoading)
+        #expect(manager.pictures.map(\.name) == ["updated.jpg"])
+    }
 }
 #endif
