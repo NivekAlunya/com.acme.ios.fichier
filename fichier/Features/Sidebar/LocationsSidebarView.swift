@@ -89,6 +89,7 @@ public struct LocationsSidebarView: View {
                             Text(.Strings.sidebarMenuAddLocation)
                         }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(theme.onAccentDark)
                     }
                 } else {
                     ForEach(viewModel.sidebarItems) { item in

@@ -7202,73 +7202,73 @@
       }
     },
     "gallery_empty_folder_description": {
-      "comment": "Description shown when a folder has no pictures or subfolders",
+      "comment": "Description shown when a folder has no media or subfolders",
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine Bilder oder Unterordner in %@ gefunden."
+            "value": "Keine Medien oder Unterordner in %@ gefunden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No pictures or subfolders found in %@."
+            "value": "No media or subfolders found in %@."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se han encontrado imágenes ni subcarpetas en %@."
+            "value": "No se han encontrado archivos multimedia ni subcarpetas en %@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune image ni sous-dossier trouvé dans %@."
+            "value": "Aucun média ni sous-dossier trouvé dans %@."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuna immagine o sottocartella trovata in %@."
+            "value": "Nessun file multimediale o sottocartella trovata in %@."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@に写真やサブフォルダが見つかりませんでした。"
+            "value": "%@にメディアやサブフォルダが見つかりませんでした。"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geen afbeeldingen of submappen gevonden in %@."
+            "value": "Geen media of submappen gevonden in %@."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Brak zdjęć i podfolderów w %@."
+            "value": "Brak multimediów i podfolderów w %@."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foram encontradas imagens nem subpastas em %@."
+            "value": "Não foram encontrados ficheiros multimédia nem subpastas em %@."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 %@ 中未找到图片或子文件夹。"
+            "value": "在 %@ 中未找到媒体或子文件夹。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 %@ 中找不到圖片或子檔案夾。"
+            "value": "在 %@ 中找不到媒體或子檔案夾。"
           }
         }
       }
@@ -9746,67 +9746,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine Bilder in diesem Ordner"
+            "value": "Keine Medien in diesem Ordner"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Pictures in This Folder"
+            "value": "No Media in This Folder"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hay imágenes en esta carpeta"
+            "value": "No hay archivos multimedia en esta carpeta"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune image dans ce dossier"
+            "value": "Aucun média dans ce dossier"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuna immagine in questa cartella"
+            "value": "Nessun file multimediale in questa cartella"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このフォルダには写真がありません"
+            "value": "このフォルダにはメディアがありません"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geen afbeeldingen in deze map"
+            "value": "Geen media in deze map"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Brak zdjęć w tym folderze"
+            "value": "Brak multimediów w tym folderze"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sem imagens nesta pasta"
+            "value": "Sem multimédia nesta pasta"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此文件夹中没有图片"
+            "value": "此文件夹中没有媒体"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此檔案夾中沒有圖片"
+            "value": "此檔案夾中沒有媒體"
           }
         }
       }

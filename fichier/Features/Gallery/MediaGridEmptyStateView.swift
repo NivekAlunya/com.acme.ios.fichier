@@ -4,10 +4,12 @@
 //
 
 import SwiftUI
+import FichierKit
 
 /// View rendering loading, error, and empty state representations for the media gallery.
 @MainActor
 struct MediaGridEmptyStateView: View {
+    @Environment(\.fichierTheme) private var theme
     let isLoading: Bool
     let errorMessage: String?
     let searchText: String
@@ -52,6 +54,7 @@ struct MediaGridEmptyStateView: View {
                         onRetry()
                     }
                     .buttonStyle(.borderedProminent)
+                    .foregroundStyle(theme.onAccentDark)
                 }
             }
         } else if !searchText.isEmpty {
@@ -75,6 +78,7 @@ struct MediaGridEmptyStateView: View {
                         )
                     }
                     .buttonStyle(.borderedProminent)
+                    .foregroundStyle(theme.onAccentDark)
                 }
             }
         }

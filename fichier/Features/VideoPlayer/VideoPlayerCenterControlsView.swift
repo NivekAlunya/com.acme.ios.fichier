@@ -71,6 +71,7 @@ public struct VideoPlayerCenterControlsView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(theme.playerSecondaryAccent)
+                    .foregroundStyle(theme.onAccentDark)
                     .accessibilityLabel(Text(.Strings.videoPlayerControlRetryLoading))
                 }
                 .transition(.opacity)

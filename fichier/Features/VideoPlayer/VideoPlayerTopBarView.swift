@@ -120,7 +120,7 @@ public struct VideoPlayerTopBarView: View {
         let isVLC = controller.engineKind == .extended
         return Text(isVLC ? "VLC" : "NATIVE")
             .font(.system(size: 10, weight: .heavy, design: .monospaced))
-            .foregroundStyle(.white)
+            .foregroundStyle(theme.onAccentDark)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(

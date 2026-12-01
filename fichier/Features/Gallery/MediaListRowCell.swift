@@ -57,7 +57,7 @@ struct MediaListRowCell: View {
                     if isSelected {
                         Image(systemName: "checkmark")
                             .font(.caption2.weight(.bold))
-                            .foregroundColor(.white)
+                            .foregroundColor(theme.onAccentDark)
                     }
                 }
                 .overlay(
