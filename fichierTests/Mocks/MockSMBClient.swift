@@ -280,24 +280,20 @@ actor MockSMBClient: SMBClientProtocol {
         return directoryContents[key] ?? []
     }
 
-    // swiftlint:disable:next function_parameter_count
     func listDirectoryPage(
         share: String,
         path: String,
-        cursor: String?,
-        pageSize: Int,
-        sortBy sortKey: MediaSortKey,
-        order sortOrder: MediaSortOrder
+        request: SMBDirectoryPageRequest
     ) async throws -> SMBDirectoryPage {
         let key = Self.normalizedKey(share: share, path: path)
-        let pageKey = "\(key)|\(cursor ?? "__initial__")"
+        let pageKey = "\(key)|\(request.cursor ?? "__initial__")"
         listDirectoryPageCalls.append(
             MockSMBDirectoryPageCall(
                 key: key,
-                cursor: cursor,
-                pageSize: pageSize,
-                sortKey: sortKey,
-                sortOrder: sortOrder
+                cursor: request.cursor,
+                pageSize: request.pageSize,
+                sortKey: request.sortKey,
+                sortOrder: request.sortOrder
             )
         )
 
@@ -330,12 +326,12 @@ actor MockSMBClient: SMBClientProtocol {
             throw error
         }
 
-        guard pageSize > 0 else {
+        guard request.pageSize > 0 else {
             return SMBDirectoryPage(items: [], nextCursor: nil, totalCount: nil)
         }
 
         let offset: Int
-        if let cursor {
+        if let cursor = request.cursor {
             guard let parsedOffset = Int(cursor), parsedOffset >= 0 else {
                 return SMBDirectoryPage(items: [], nextCursor: nil, totalCount: nil)
             }
@@ -346,14 +342,14 @@ actor MockSMBClient: SMBClientProtocol {
 
         let sorted = MediaSourceItemSortComparator.sortFoldersFirst(
             directoryContents[key] ?? [],
-            sortBy: sortKey,
-            order: sortOrder
+            sortBy: request.sortKey,
+            order: request.sortOrder
         )
         guard offset < sorted.count else {
             return SMBDirectoryPage(items: [], nextCursor: nil, totalCount: sorted.count)
         }
 
-        let endIndex = min(offset + pageSize, sorted.count)
+        let endIndex = min(offset + request.pageSize, sorted.count)
         let slice = Array(sorted[offset..<endIndex])
         let nextCursor = endIndex < sorted.count ? String(endIndex) : nil
         return SMBDirectoryPage(items: slice, nextCursor: nextCursor, totalCount: sorted.count)
