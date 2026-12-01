@@ -8,6 +8,7 @@ import FichierKit
 
 /// A list row for Shares presenting full-row highlight and metadata within a 100-120 pt height.
 public struct TVMediaListRowView: View {
+    @Environment(\.fichierTheme) private var theme
     public let item: MediaSourceItem
 
     @State private var mediaDetail: String?
@@ -69,7 +70,7 @@ public struct TVMediaListRowView: View {
                 if isVideoFinished {
                     Image(systemName: "checkmark")
                         .font(.title3.weight(.bold))
-                        .foregroundStyle(FichierTheme.secondaryAccent)
+                        .foregroundStyle(theme.secondaryAccent)
                 }
 
                 trailingAccessory

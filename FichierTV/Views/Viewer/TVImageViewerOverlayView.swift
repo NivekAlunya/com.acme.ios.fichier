@@ -26,6 +26,7 @@ public struct TVImageViewerOverlayView: View {
     public let onClose: () -> Void
 
     @FocusState private var focusedTarget: TVImageViewerFocusTarget?
+    @Environment(\.fichierTheme) private var theme
 
     public init(
         title: String,
@@ -173,7 +174,7 @@ public struct TVImageViewerOverlayView: View {
             if isSlideshowPlaying {
                 HStack(spacing: 8) {
                     Circle()
-                        .fill(FichierTheme.secondaryAccent)
+                        .fill(theme.playerSecondaryAccent)
                         .frame(width: 8, height: 8)
 
                     Text(.Strings.tvImageViewerSlideshow)

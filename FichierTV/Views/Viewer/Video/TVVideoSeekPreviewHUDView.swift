@@ -10,6 +10,7 @@ import SwiftUI
 /// Non-focusable floating seek preview HUD displayed during `<<`/`>>` remote taps and holds
 /// so Focus Engine focus remains uninterrupted on `TVPlayerRemoteCatcherView`.
 public struct TVVideoSeekPreviewHUDView: View {
+    @Environment(\.fichierTheme) private var theme
     public let engineKind: PlayerEngineKind
     public let duration: Double
     public let preview: TVRemoteSeekPreview
@@ -39,7 +40,7 @@ public struct TVVideoSeekPreviewHUDView: View {
     }
 
     private var engineTintColor: Color {
-        engineKind == .extended ? FichierTheme.tertiaryAccent : FichierTheme.secondaryAccent
+        engineKind == .extended ? theme.playerTertiaryAccent : theme.playerSecondaryAccent
     }
 
     public var body: some View {

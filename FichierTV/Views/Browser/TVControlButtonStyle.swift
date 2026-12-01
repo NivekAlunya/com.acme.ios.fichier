@@ -15,6 +15,7 @@ public struct TVControlButtonStyle: ButtonStyle {
 
     @Environment(\.isFocused) private var isFocused
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.fichierTheme) private var theme
 
     public init(isSelected: Bool = false) {
         self.isSelected = isSelected
@@ -36,22 +37,22 @@ public struct TVControlButtonStyle: ButtonStyle {
             .foregroundStyle(foregroundColor)
             .scaleEffect(scaleAmount(isPressed: configuration.isPressed))
             .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: isFocused)
-            .shadow(color: isFocused ? FichierTheme.accent.opacity(0.4) : Color.clear, radius: 12, y: 4)
+            .shadow(color: isFocused ? theme.accent.opacity(0.4) : Color.clear, radius: 12, y: 4)
     }
 
     private var backgroundColor: Color {
         if isFocused {
-            return FichierTheme.accent
+            return theme.accent
         }
         if isSelected {
-            return FichierTheme.secondaryAccent
+            return theme.secondaryAccent
         }
         return Color.white.opacity(0.14)
     }
 
     private var foregroundColor: Color {
         if isFocused || isSelected {
-            return FichierTheme.onAccentDark
+            return theme.onAccentDark
         }
         return .white
     }

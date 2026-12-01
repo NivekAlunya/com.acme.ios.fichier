@@ -22,6 +22,7 @@ public struct TVMediaBrowserView: View {
     @State private var scrollSourceID = UUID()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.fichierTheme) private var theme
 
     public init(source: any MediaSource, folder: MediaSourceItem?) {
         self.source = source
@@ -326,9 +327,9 @@ public struct TVMediaBrowserView: View {
             )
             .autocorrectionDisabled()
             .frame(maxWidth: 420)
-            .foregroundStyle(hasQuery ? FichierTheme.onAccentDark : Color.primary)
+            .foregroundStyle(hasQuery ? theme.onAccentDark : Color.primary)
             .background(
-                hasQuery ? FichierTheme.tertiaryAccent : Color.clear,
+                hasQuery ? theme.tertiaryAccent : Color.clear,
                 in: Capsule(style: .continuous)
             )
             .focused($focusedTarget, equals: .searchField)
@@ -370,8 +371,8 @@ public struct TVMediaBrowserView: View {
                     )
                 }
             }
-            .tint(FichierTheme.accent)
-            .foregroundStyle(FichierTheme.accent)
+            .tint(theme.accent)
+            .foregroundStyle(theme.accent)
 
             Section(.Strings.galleryMenuSortBy) {
                 ForEach(orderedSortKeys, id: \.self) { key in
@@ -385,8 +386,8 @@ public struct TVMediaBrowserView: View {
                     }
                 }
             }
-            .tint(FichierTheme.secondaryAccent)
-            .foregroundStyle(FichierTheme.secondaryAccent)
+            .tint(theme.secondaryAccent)
+            .foregroundStyle(theme.secondaryAccent)
 
             Section {
                 Button {
@@ -400,8 +401,8 @@ public struct TVMediaBrowserView: View {
                     )
                 }
             }
-            .tint(FichierTheme.secondaryAccent)
-            .foregroundStyle(FichierTheme.secondaryAccent)
+            .tint(theme.secondaryAccent)
+            .foregroundStyle(theme.secondaryAccent)
 
             Section(.Strings.galleryMenuFilter) {
                 Menu {
@@ -440,8 +441,8 @@ public struct TVMediaBrowserView: View {
                     )
                 }
             }
-            .tint(FichierTheme.tertiaryAccent)
-            .foregroundStyle(FichierTheme.tertiaryAccent)
+            .tint(theme.tertiaryAccent)
+            .foregroundStyle(theme.tertiaryAccent)
         } label: {
             Label(
                 String(localized: .Strings.tvBrowserMenuOptions),

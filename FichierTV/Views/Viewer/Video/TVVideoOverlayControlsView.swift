@@ -8,6 +8,7 @@ import FichierKit
 
 /// Two-row tvOS video player HUD overlay with focusable scrubber bar and playback buttons.
 public struct TVVideoOverlayControlsView: View {
+    @Environment(\.fichierTheme) private var theme
     public let title: String
     public let engineKind: PlayerEngineKind
     public let currentTime: Double
@@ -205,7 +206,7 @@ public struct TVVideoOverlayControlsView: View {
                 .padding(.vertical, 6)
                 .background(
                     Capsule()
-                        .fill((isVLC ? FichierTheme.tertiaryAccent : FichierTheme.secondaryAccent).opacity(0.85))
+                        .fill((isVLC ? theme.playerTertiaryAccent : theme.playerSecondaryAccent).opacity(0.85))
                         .overlay(
                             Capsule()
                                 .strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
@@ -219,7 +220,7 @@ public struct TVVideoOverlayControlsView: View {
     }
 
     private var engineTintColor: Color {
-        engineKind == .extended ? FichierTheme.tertiaryAccent : FichierTheme.secondaryAccent
+        engineKind == .extended ? theme.playerTertiaryAccent : theme.playerSecondaryAccent
     }
 
     @ViewBuilder

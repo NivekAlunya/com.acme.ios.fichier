@@ -8,6 +8,7 @@ import FichierKit
 
 /// Entry view for Photos, managing authorization states and displaying albums in a 4-column grid.
 public struct TVPhotosRootView: View {
+    @Environment(\.fichierTheme) private var theme
     @State private var authorizationStatus: PhotosAuthorizationStatus = .notDetermined
     private let source = PhotosMediaSource()
 
@@ -94,7 +95,7 @@ public struct TVPhotosRootView: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundStyle(FichierTheme.tertiaryAccent)
+                    .foregroundStyle(theme.tertiaryAccent)
                     .accessibilityHidden(true)
 
                 Text(.Strings.tvPhotosLimitedAccessNotice)

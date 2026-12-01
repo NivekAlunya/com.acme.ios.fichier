@@ -22,7 +22,7 @@ public struct TVThemeSettingsView: View {
                             themeStore.skin = skin
                         } label: {
                             HStack(spacing: 18) {
-                                themeSwatchDots(for: skin.palette)
+                                FichierThemeSwatchView(palette: skin.palette, dotSize: 14, spacing: 6)
 
                                 Text(skinTitle(for: skin))
                                     .font(.headline)
@@ -60,21 +60,5 @@ public struct TVThemeSettingsView: View {
         case .matrix:
             return .Strings.themeSkinMatrix
         }
-    }
-
-    @ViewBuilder
-    private func themeSwatchDots(for palette: FichierThemePalette) -> some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(palette.accent)
-                .frame(width: 14, height: 14)
-            Circle()
-                .fill(palette.secondaryAccent)
-                .frame(width: 14, height: 14)
-            Circle()
-                .fill(palette.tertiaryAccent)
-                .frame(width: 14, height: 14)
-        }
-        .accessibilityHidden(true)
     }
 }
