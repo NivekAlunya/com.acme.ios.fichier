@@ -72,34 +72,18 @@ public final class TVVideoSeekThumbnailCoordinator {
     }
 
     public func requestSeekThumbnail(
-        for targetTime: Double,
-        duration: Double,
-        assetKey: String,
-        targetURL: URL?,
-        engineKind: PlayerEngineKind,
-        vlcOptions: VLCPlaybackOptions?,
+        _ request: TVSeekThumbnailRequest,
         activeTargetProvider: @escaping @MainActor () -> Double?
     ) {
-        guard let targetURL else { return }
-
-        let safeDuration = duration
-        let bucket = TVSeekThumbnailService.bucketTimestamp(targetTime: targetTime, duration: safeDuration)
+        let bucket = TVSeekThumbnailService.bucketTimestamp(targetTime: request.targetTime, duration: request.duration)
         let bucketKey = Int(bucket.rounded())
-        let request = TVSeekThumbnailRequest(
-            url: targetURL,
-            assetKey: assetKey,
-            targetTime: targetTime,
-            duration: safeDuration,
-            engineKind: engineKind,
-            vlcOptions: vlcOptions
-        )
 
         latestThumbnailRequest = request
         latestThumbnailBucket = bucket
 
         if let cachedImage = cachedBucketImages[bucketKey] {
             seekThumbnailState = TVSeekThumbnailState(
-                targetTime: targetTime,
+                targetTime: request.targetTime,
                 bucketTime: bucket,
                 image: cachedImage,
                 isLoading: false
@@ -108,7 +92,7 @@ public final class TVVideoSeekThumbnailCoordinator {
         }
 
         seekThumbnailState = TVSeekThumbnailState(
-            targetTime: targetTime,
+            targetTime: request.targetTime,
             bucketTime: bucket,
             image: seekThumbnailState?.image,
             isLoading: true
@@ -117,8 +101,8 @@ public final class TVVideoSeekThumbnailCoordinator {
         if thumbnailWorkerTask == nil {
             thumbnailWorkerTask = Task { [weak self] in
                 await self?.runThumbnailWorkerLoop(
-                    engineKind: engineKind,
-                    duration: duration,
+                    engineKind: request.engineKind,
+                    duration: request.duration,
                     activeTargetProvider: activeTargetProvider
                 )
             }

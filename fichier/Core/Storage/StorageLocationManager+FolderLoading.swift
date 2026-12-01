@@ -51,24 +51,7 @@ extension StorageLocationManager {
             lastSelectedFolderPerLocation[locID] = folder
         }
 
-        if currentLocation?.kind == .smb {
-            if selectedShare == nil || selectedShare?.shareName != folder.shareName {
-                let matchingShare = folderTree.first(where: { $0.shareName == folder.shareName })
-                if let matchingShare {
-                    selectedShare = matchingShare
-                } else if folder.path.isEmpty {
-                    selectedShare = folder
-                } else if !folder.shareName.isEmpty {
-                    selectedShare = MediaItem(
-                        locationID: folder.locationID,
-                        name: folder.shareName,
-                        rootName: folder.shareName,
-                        path: "",
-                        isDirectory: true
-                    )
-                }
-            }
-        }
+        updateSelectedShareIfNeeded(for: folder)
 
         // 1. Advance generation and cancel any ongoing folder scan task immediately
         folderGeneration &+= 1
@@ -168,6 +151,26 @@ extension StorageLocationManager {
         }
         if self.folderGeneration == expectedGeneration {
             self.loadFolderTask = nil
+        }
+    }
+
+    private func updateSelectedShareIfNeeded(for folder: MediaItem) {
+        guard currentLocation?.kind == .smb,
+              selectedShare == nil || selectedShare?.shareName != folder.shareName else {
+            return
+        }
+        if let matchingShare = folderTree.first(where: { $0.shareName == folder.shareName }) {
+            selectedShare = matchingShare
+        } else if folder.path.isEmpty {
+            selectedShare = folder
+        } else if !folder.shareName.isEmpty {
+            selectedShare = MediaItem(
+                locationID: folder.locationID,
+                name: folder.shareName,
+                rootName: folder.shareName,
+                path: "",
+                isDirectory: true
+            )
         }
     }
 

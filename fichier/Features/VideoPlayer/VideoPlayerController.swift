@@ -208,20 +208,7 @@ public final class VideoPlayerController {
         errorMessage = nil
         
         // Link video thumbnail as the folder's video icon when played
-        folderIconTask?.cancel()
-        folderIconTask = Task(priority: .utility) { [weak self] in
-            guard let self, !Task.isCancelled else { return }
-            if let thumb = await self.manager.downloadThumbnail(for: item) {
-                guard !Task.isCancelled else { return }
-                MediaCacheManager.shared.linkFolderIcon(
-                    thumb,
-                    childPath: item.path,
-                    shareName: item.shareName,
-                    connectionID: item.connectionID,
-                    isVideo: true
-                )
-            }
-        }
+        linkFolderVideoThumbnail(for: item)
         
         VideoAudioSessionCoordinator.enqueuePlaybackSessionActivation()
         
@@ -242,93 +229,121 @@ public final class VideoPlayerController {
         
         // 2. Apple Photos Library Video or Progressive On-Demand SMB Stream
         loadTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            if item.phAssetIdentifier != nil {
-                do {
-                    let videoURL = try await manager.fetchVideoURL(for: item)
-                    guard !Task.isCancelled else { return }
-                    self.shareableVideoURL = videoURL
-                    if isExtended {
-                        self.setupExtendedEngine(with: videoURL, for: item)
-                    } else {
-                        self.setupNativeEngine(with: AVPlayerItem(url: videoURL), for: item, isRemoteStream: false)
-                    }
-                } catch is CancellationError {
-                    return
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    self.presentPlaybackError(error.localizedDescription)
-                }
-                return
-            }
-            
-            let validItem = await manager.resolveValidItem(for: item)
-            guard !Task.isCancelled else { return }
-            
-            if isExtended {
-                guard await self.manager.clientActor.activeClient() != nil else {
-                    let desc = String(localized: .Strings.videoPlayerErrorInvalidStreamUrl)
-                    self.errorMessage = desc
-                    self.playbackState = .failed(desc)
-                    return
-                }
-                
-                self.engineKind = .extended
-                self.player = nil
-                self.playbackState = .buffering
-                
-                if let server = await self.manager.clientActor.activeServerConnection(),
-                   let smbURL = VLCPlaybackOptions.makeSMBURL(
-                       host: server.host,
-                       share: validItem.shareName,
-                       relativePath: validItem.smbRelativePath
-                   ) {
-                    let password = await self.manager.password(for: server)
-                    guard !Task.isCancelled else { return }
-                    let options = VLCPlaybackOptions(
-                        username: server.username,
-                        password: password
-                    )
-                    self.setupExtendedEngine(with: smbURL, for: validItem, options: options)
-                    return
-                }
-
-                guard !Task.isCancelled else { return }
-                self.presentPlaybackError(String(localized: .Strings.videoPlayerErrorExtendedFormat))
-                return
-            }
-            
-            self.engineKind = .native
-            let streamURL = SMBAVAssetResourceLoaderDelegate.makeStreamURL(fileName: validItem.name)
-            guard validItem.size > 0,
-                  streamURL.scheme == SMBAVAssetResourceLoaderDelegate.scheme,
-                  let client = await self.manager.clientActor.activeClient() else {
-                let desc = String(localized: .Strings.videoPlayerErrorInvalidStreamUrl)
-                self.errorMessage = desc
-                self.playbackState = .failed(desc)
-                return
-            }
-            
-            let asset = AVURLAsset(url: streamURL)
-            self.currentAsset = asset
-            let delegate = SMBAVAssetResourceLoaderDelegate(
-                client: client,
-                share: validItem.shareName,
-                path: validItem.smbRelativePath,
-                fileName: validItem.name,
-                fileSize: validItem.size,
-                chunkSize: 512 * 1024
-            )
-            self.loaderDelegate = delegate
-            
-            // AVAssetResourceLoader requires a GCD queue for delegate callbacks (no async API
-            // exists). The delegate is retained in `loaderDelegate` because the asset only holds it weakly.
-            asset.resourceLoader.setDelegate(delegate, queue: FichierResourceLoaderQueue.shared)
-            
-            let playerItem = AVPlayerItem(asset: asset)
-            playerItem.preferredForwardBufferDuration = 2.0
-            self.setupNativeEngine(with: playerItem, for: validItem, isRemoteStream: true)
+            await self?.loadRemoteOrPhotosStream(for: item, isExtended: isExtended)
         }
+    }
+
+    private func linkFolderVideoThumbnail(for item: MediaItem) {
+        folderIconTask?.cancel()
+        folderIconTask = Task(priority: .utility) { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            if let thumb = await self.manager.downloadThumbnail(for: item) {
+                guard !Task.isCancelled else { return }
+                MediaCacheManager.shared.linkFolderIcon(
+                    thumb,
+                    childPath: item.path,
+                    shareName: item.shareName,
+                    connectionID: item.connectionID,
+                    isVideo: true
+                )
+            }
+        }
+    }
+
+    private func loadRemoteOrPhotosStream(for item: MediaItem, isExtended: Bool) async {
+        if item.phAssetIdentifier != nil {
+            do {
+                let videoURL = try await manager.fetchVideoURL(for: item)
+                guard !Task.isCancelled else { return }
+                self.shareableVideoURL = videoURL
+                if isExtended {
+                    self.setupExtendedEngine(with: videoURL, for: item)
+                } else {
+                    self.setupNativeEngine(with: AVPlayerItem(url: videoURL), for: item, isRemoteStream: false)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.presentPlaybackError(error.localizedDescription)
+            }
+            return
+        }
+
+        let validItem = await manager.resolveValidItem(for: item)
+        guard !Task.isCancelled else { return }
+
+        if isExtended {
+            await setupRemoteExtendedStream(for: validItem)
+            return
+        }
+
+        await setupRemoteNativeStream(for: validItem)
+    }
+
+    private func setupRemoteExtendedStream(for validItem: MediaItem) async {
+        guard await self.manager.clientActor.activeClient() != nil else {
+            let desc = String(localized: .Strings.videoPlayerErrorInvalidStreamUrl)
+            self.errorMessage = desc
+            self.playbackState = .failed(desc)
+            return
+        }
+
+        self.engineKind = .extended
+        self.player = nil
+        self.playbackState = .buffering
+
+        if let server = await self.manager.clientActor.activeServerConnection(),
+           let smbURL = VLCPlaybackOptions.makeSMBURL(
+               host: server.host,
+               share: validItem.shareName,
+               relativePath: validItem.smbRelativePath
+           ) {
+            let password = await self.manager.password(for: server)
+            guard !Task.isCancelled else { return }
+            let options = VLCPlaybackOptions(
+                username: server.username,
+                password: password
+            )
+            self.setupExtendedEngine(with: smbURL, for: validItem, options: options)
+            return
+        }
+
+        guard !Task.isCancelled else { return }
+        self.presentPlaybackError(String(localized: .Strings.videoPlayerErrorExtendedFormat))
+    }
+
+    private func setupRemoteNativeStream(for validItem: MediaItem) async {
+        self.engineKind = .native
+        let streamURL = SMBAVAssetResourceLoaderDelegate.makeStreamURL(fileName: validItem.name)
+        guard validItem.size > 0,
+              streamURL.scheme == SMBAVAssetResourceLoaderDelegate.scheme,
+              let client = await self.manager.clientActor.activeClient() else {
+            let desc = String(localized: .Strings.videoPlayerErrorInvalidStreamUrl)
+            self.errorMessage = desc
+            self.playbackState = .failed(desc)
+            return
+        }
+
+        let asset = AVURLAsset(url: streamURL)
+        self.currentAsset = asset
+        let delegate = SMBAVAssetResourceLoaderDelegate(
+            client: client,
+            share: validItem.shareName,
+            path: validItem.smbRelativePath,
+            fileName: validItem.name,
+            fileSize: validItem.size,
+            chunkSize: 512 * 1024
+        )
+        self.loaderDelegate = delegate
+
+        // AVAssetResourceLoader requires a GCD queue for delegate callbacks (no async API
+        // exists). The delegate is retained in `loaderDelegate` because the asset only holds it weakly.
+        asset.resourceLoader.setDelegate(delegate, queue: FichierResourceLoaderQueue.shared)
+
+        let playerItem = AVPlayerItem(asset: asset)
+        playerItem.preferredForwardBufferDuration = 2.0
+        self.setupNativeEngine(with: playerItem, for: validItem, isRemoteStream: true)
     }
     
     /// Switches between Native (`AVPlayerEngine`) and VLC (`TVVLCPlayerEngine`) playback backends,

@@ -349,14 +349,17 @@ extension TVVideoPlayerViewModel {
     // MARK: - Seek Frame Thumbnail Preview Worker
 
     public func requestSeekThumbnail(for targetTime: Double) {
-        let targetURL = directSMBURL ?? resolvedMediaURL
-        thumbnailCoordinator.requestSeekThumbnail(
-            for: targetTime,
-            duration: duration,
+        guard let targetURL = directSMBURL ?? resolvedMediaURL else { return }
+        let request = TVSeekThumbnailRequest(
+            url: targetURL,
             assetKey: currentItem.id,
-            targetURL: targetURL,
+            targetTime: targetTime,
+            duration: duration,
             engineKind: activeEngineKind,
-            vlcOptions: vlcPlaybackOptions,
+            vlcOptions: vlcPlaybackOptions
+        )
+        thumbnailCoordinator.requestSeekThumbnail(
+            request,
             activeTargetProvider: { [weak self] in
                 self?.remoteSeekCoordinator.resolveActiveThumbnailTarget()
             }

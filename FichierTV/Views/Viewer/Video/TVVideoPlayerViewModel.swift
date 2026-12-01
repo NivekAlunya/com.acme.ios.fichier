@@ -232,35 +232,7 @@ public final class TVVideoPlayerViewModel {
 
         // Link video thumbnail as the folder's video icon when played
         let playedItem = item
-        Task(priority: .utility) {
-            let targetSize = CGSize(width: 440, height: 260)
-            let thumb: UIImage?
-            if let phID = playedItem.phAssetIdentifier {
-                thumb = await PhotoThumbnailLoader.shared.loadThumbnail(for: phID, targetSize: targetSize)
-            } else if let localURL = playedItem.localURL, localURL.isFileURL {
-                thumb = await SMBVideoThumbnailLoader.shared.loadThumbnail(
-                    from: localURL,
-                    fileName: playedItem.name,
-                    targetSize: targetSize
-                )
-            } else if let sourceID = playedItem.sourceID,
-                      let share = playedItem.smbShare,
-                      let path = playedItem.smbPath {
-                thumb = await SMBVideoThumbnailLoader.shared.loadThumbnail(
-                    sourceID: sourceID,
-                    share: share,
-                    path: path,
-                    fileName: playedItem.name,
-                    fileSize: playedItem.size,
-                    targetSize: targetSize
-                )
-            } else {
-                thumb = nil
-            }
-            if let thumb {
-                playedItem.linkThumbnailAsFolderIcon(thumb)
-            }
-        }
+        linkFolderThumbnail(for: playedItem)
 
         if let localURL = item.localURL {
             resolvedMediaURL = localURL
@@ -274,28 +246,6 @@ public final class TVVideoPlayerViewModel {
             playbackState = .failed(errorDesc)
             errorMessage = errorDesc
         }
-    }
-
-    /// Switches between native AVPlayer and extended VLC playback engines, starting from the beginning
-    /// of the video and clearing saved resume progress.
-    public func switchEngine() {
-        let nextKind: PlayerEngineKind = (activeEngineKind == .native) ? .extended : .native
-        let itemID = currentItem.id
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            await self.playbackStore.clearPlaybackPosition(for: itemID)
-            guard !Task.isCancelled, self.currentItem.id == itemID else { return }
-            self.loadCurrentVideo(preferredEngine: nextKind)
-        }
-    }
-
-    /// Determines preferred engine before attempting playback.
-    public func preferredEngineKind(for item: MediaSourceItem) -> PlayerEngineKind {
-        if item.phAssetIdentifier != nil {
-            return .native
-        }
-        let ext = (item.name as NSString).pathExtension.lowercased()
-        return SupportedMediaTypes.isExtendedVideo(extension: ext) ? .extended : .native
     }
 
     // MARK: - Engine Setup & Fallback
