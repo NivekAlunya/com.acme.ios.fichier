@@ -304,7 +304,7 @@ extension StorageLocationManager {
     #if !os(tvOS)
     private func fetchPDFThumbnail(for item: MediaItem, expectedFolderID: String?, maxDimension: CGFloat) async -> UIImage? {
         if Task.isCancelled { return nil }
-        
+
         let memoryCacheKey = "\(item.id)_thumb" as NSString
         let (diskKey, fallbackKey, legacyKey) = MediaCacheManager.shared.thumbnailKeys(
             for: item.shareName,
@@ -312,82 +312,110 @@ extension StorageLocationManager {
             dimension: maxDimension,
             connectionID: item.connectionID
         )
-        
-        // 1. Check persistent on-disk thumbnail cache
-        if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(for: diskKey, fallbackKey: fallbackKey, legacyKey: legacyKey) {
-            worker.cacheThumbnail(diskCached, forKey: memoryCacheKey)
-            return diskCached
+
+        if let cached = await cachedOrLocalPDFThumbnail(
+            for: item,
+            maxDimension: maxDimension,
+            memoryCacheKey: memoryCacheKey,
+            diskKeys: (diskKey, fallbackKey, legacyKey)
+        ) {
+            return cached
         }
-        
-        // 2. Check if complete document is already cached locally (e.g. previously opened in PDFDetailView)
-        if MediaCacheManager.shared.hasCachedDocument(for: item) {
-            let localURL = MediaCacheManager.shared.localDocumentURL(for: item)
-            if let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: localURL, maxDimension: maxDimension) {
-                worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
-                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
-                return thumb
-            }
-        }
-        
-        // 3. Debounce briefly (100ms) to cancel fast-scrolling cells before touching SMB
+
+        // Debounce briefly (100ms) to cancel fast-scrolling cells before touching SMB
         try? await Task.sleep(for: .milliseconds(100))
         guard !Task.isCancelled else { return nil }
         if let expectedFolderID, self.activeFolderID != expectedFolderID {
             return nil
         }
-        
-        // 4. Fast-Path Prefix Read (Linearized / Web-Optimized PDFs)
+
+        // Fast-Path Prefix Read (Linearized / Web-Optimized PDFs)
         if let fastThumb = await worker.fetchPDFPrefixThumbnail(for: item, maxDimension: maxDimension) {
             worker.cacheThumbnail(fastThumb, forKey: memoryCacheKey)
             await MediaCacheManager.shared.saveThumbnailAsync(fastThumb, for: diskKey)
             return fastThumb
         }
         guard !Task.isCancelled else { return nil }
-        
-        // 5. Size Ceiling & Concurrency Limiting:
-        // Only attempt full download during grid browsing for documents <= 12 MB.
+
+        // Size Ceiling & Concurrency Limiting: only attempt full download for documents <= 12 MB.
         let maxThumbnailDownloadBytes: Int64 = 12 * 1024 * 1024
         if item.size > 0 && item.size <= maxThumbnailDownloadBytes {
-            let thumb = try? await pdfThumbnailLimiter.withPermit { () -> UIImage? in
-                guard !Task.isCancelled else { return nil }
-                if let expectedFolderID, await self.activeFolderID != expectedFolderID {
-                    return nil
-                }
-                
-                // Re-check disk cache in case a previous task finished it while waiting
-                if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(for: diskKey, fallbackKey: fallbackKey, legacyKey: legacyKey) {
-                    return diskCached
-                }
-                
-                do {
-                    // Race download against an 8-second timeout using structured concurrency
-                    return try await withThrowingTaskGroup(of: UIImage?.self) { group in
-                        group.addTask {
-                            let localURL = try await self.worker.fetchDocumentURL(for: item)
-                            return MediaCacheManager.shared.generatePDFThumbnail(from: localURL, maxDimension: maxDimension)
-                        }
-                        group.addTask {
-                            try await Task.sleep(for: .seconds(8))
-                            return nil
-                        }
-                        let result = (try await group.next()).flatMap { $0 }
-                        group.cancelAll()
-                        return result
-                    }
-                } catch {
-                    return nil
-                }
-            }
-            if let thumb {
+            if let thumb = await downloadBoundedPDFThumbnail(
+                for: item,
+                expectedFolderID: expectedFolderID,
+                maxDimension: maxDimension,
+                diskKeys: (diskKey, fallbackKey, legacyKey)
+            ) {
                 worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
                 await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
                 return thumb
             }
         }
-        
-        // 6. Documents > 12 MB or without a pre-computed thumbnail return nil.
-        // MediaThumbnailView will render a zero-allocation lightweight SwiftUI vector placeholder.
         return nil
+    }
+
+    private func cachedOrLocalPDFThumbnail(
+        for item: MediaItem,
+        maxDimension: CGFloat,
+        memoryCacheKey: NSString,
+        diskKeys: (diskKey: String, fallbackKey: String?, legacyKey: String?)
+    ) async -> UIImage? {
+        if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(
+            for: diskKeys.diskKey,
+            fallbackKey: diskKeys.fallbackKey,
+            legacyKey: diskKeys.legacyKey
+        ) {
+            worker.cacheThumbnail(diskCached, forKey: memoryCacheKey)
+            return diskCached
+        }
+
+        if MediaCacheManager.shared.hasCachedDocument(for: item) {
+            let localURL = MediaCacheManager.shared.localDocumentURL(for: item)
+            if let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: localURL, maxDimension: maxDimension) {
+                worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
+                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKeys.diskKey)
+                return thumb
+            }
+        }
+        return nil
+    }
+
+    private func downloadBoundedPDFThumbnail(
+        for item: MediaItem,
+        expectedFolderID: String?,
+        maxDimension: CGFloat,
+        diskKeys: (diskKey: String, fallbackKey: String?, legacyKey: String?)
+    ) async -> UIImage? {
+        try? await pdfThumbnailLimiter.withPermit { () -> UIImage? in
+            guard !Task.isCancelled else { return nil }
+            if let expectedFolderID, await self.activeFolderID != expectedFolderID {
+                return nil
+            }
+            if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(
+                for: diskKeys.diskKey,
+                fallbackKey: diskKeys.fallbackKey,
+                legacyKey: diskKeys.legacyKey
+            ) {
+                return diskCached
+            }
+            do {
+                return try await withThrowingTaskGroup(of: UIImage?.self) { group in
+                    group.addTask {
+                        let localURL = try await self.worker.fetchDocumentURL(for: item)
+                        return MediaCacheManager.shared.generatePDFThumbnail(from: localURL, maxDimension: maxDimension)
+                    }
+                    group.addTask {
+                        try await Task.sleep(for: .seconds(8))
+                        return nil
+                    }
+                    let result = (try await group.next()).flatMap { $0 }
+                    group.cancelAll()
+                    return result
+                }
+            } catch {
+                return nil
+            }
+        }
     }
     
     // MARK: - On-the-Fly Thumbnail Upgrades

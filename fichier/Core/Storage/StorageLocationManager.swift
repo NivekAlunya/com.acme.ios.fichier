@@ -254,81 +254,88 @@ public final class StorageLocationManager {
 
         switch location.kind {
         case .smb:
-            guard let conn = location.smbConnection else {
-                connectionState = .idle
-                return
-            }
-            await disconnect(resetConnectionState: false)
-            guard currentGen == locationSelectionGeneration else { return }
-            currentLocation = location
-            let pass = await password(for: conn)
-            guard currentGen == locationSelectionGeneration else { return }
-            await connect(host: conn.host, user: conn.username, pass: pass, hostname: conn.hostname)
-            
+            await activateSMBLocation(location, generation: currentGen)
         case .localFolder, .iCloudFolder:
-            guard let folderLoc = location.folderLocation else {
-                connectionState = .idle
-                return
-            }
-            await disconnect(resetConnectionState: false)
-            guard currentGen == locationSelectionGeneration else { return }
-            currentLocation = location
-            currentConnectionID = location.id
-            
-            do {
-                let (rootItem, updatedBookmark) = try await localWorker.activateLocation(folderLoc)
-                guard currentGen == locationSelectionGeneration else { return }
-                if let newBookmark = updatedBookmark {
-                    updateBookmarkData(newBookmark, for: folderLoc)
-                }
-                self.folderTree = [rootItem]
-                self.connectionState = .connected
-                
-                // Restore previously selected folder or default to root
-                let locID = location.id
-                let targetFolder = lastSelectedFolderPerLocation[locID] ?? rootItem
-                await selectAndLoadFolder(targetFolder)
-            } catch is CancellationError {
-                guard currentGen == locationSelectionGeneration else { return }
-                self.connectionState = .idle
-            } catch {
-                guard currentGen == locationSelectionGeneration else { return }
-                self.connectionState = .failed(error.localizedDescription)
-            }
-            
+            await activateLocalLocation(location, generation: currentGen)
         case .photos:
-            await disconnect(resetConnectionState: false)
+            await activatePhotosLocation(location, generation: currentGen)
+        }
+    }
+
+    private func activateSMBLocation(_ location: StorageLocation, generation currentGen: UInt64) async {
+        guard let conn = location.smbConnection else {
+            connectionState = .idle
+            return
+        }
+        await disconnect(resetConnectionState: false)
+        guard currentGen == locationSelectionGeneration else { return }
+        currentLocation = location
+        let pass = await password(for: conn)
+        guard currentGen == locationSelectionGeneration else { return }
+        await connect(host: conn.host, user: conn.username, pass: pass, hostname: conn.hostname)
+    }
+
+    private func activateLocalLocation(_ location: StorageLocation, generation currentGen: UInt64) async {
+        guard let folderLoc = location.folderLocation else {
+            connectionState = .idle
+            return
+        }
+        await disconnect(resetConnectionState: false)
+        guard currentGen == locationSelectionGeneration else { return }
+        currentLocation = location
+        currentConnectionID = location.id
+
+        do {
+            let (rootItem, updatedBookmark) = try await localWorker.activateLocation(folderLoc)
             guard currentGen == locationSelectionGeneration else { return }
-            currentLocation = location
-            currentConnectionID = location.id
-            
-            do {
-                let rootItem = try await photosWorker.activateLocation()
-                guard currentGen == locationSelectionGeneration else { return }
-                let (albums, _) = try await photosWorker.listContents(at: rootItem)
-                guard currentGen == locationSelectionGeneration else { return }
-                var rootWithChildren = rootItem
-                rootWithChildren.children = albums.isEmpty ? nil : albums
-                self.folderTree = [rootWithChildren]
-                self.connectionState = .connected
-                
-                // Restore previously selected album/folder if available
-                let locID = location.id
-                if let remembered = lastSelectedFolderPerLocation[locID],
-                   albums.contains(where: { $0.id == remembered.id }) || remembered.id == rootWithChildren.id {
-                    await selectAndLoadFolder(remembered)
-                } else if let firstAlbum = albums.first {
-                    await selectAndLoadFolder(firstAlbum)
-                } else {
-                    await selectAndLoadFolder(rootWithChildren)
-                }
-            } catch is CancellationError {
-                guard currentGen == locationSelectionGeneration else { return }
-                self.connectionState = .idle
-            } catch {
-                guard currentGen == locationSelectionGeneration else { return }
-                self.connectionState = .failed(error.localizedDescription)
+            if let newBookmark = updatedBookmark {
+                updateBookmarkData(newBookmark, for: folderLoc)
             }
+            self.folderTree = [rootItem]
+            self.connectionState = .connected
+
+            let targetFolder = lastSelectedFolderPerLocation[location.id] ?? rootItem
+            await selectAndLoadFolder(targetFolder)
+        } catch is CancellationError {
+            guard currentGen == locationSelectionGeneration else { return }
+            self.connectionState = .idle
+        } catch {
+            guard currentGen == locationSelectionGeneration else { return }
+            self.connectionState = .failed(error.localizedDescription)
+        }
+    }
+
+    private func activatePhotosLocation(_ location: StorageLocation, generation currentGen: UInt64) async {
+        await disconnect(resetConnectionState: false)
+        guard currentGen == locationSelectionGeneration else { return }
+        currentLocation = location
+        currentConnectionID = location.id
+
+        do {
+            let rootItem = try await photosWorker.activateLocation()
+            guard currentGen == locationSelectionGeneration else { return }
+            let (albums, _) = try await photosWorker.listContents(at: rootItem)
+            guard currentGen == locationSelectionGeneration else { return }
+            var rootWithChildren = rootItem
+            rootWithChildren.children = albums.isEmpty ? nil : albums
+            self.folderTree = [rootWithChildren]
+            self.connectionState = .connected
+
+            let locID = location.id
+            if let remembered = lastSelectedFolderPerLocation[locID],
+               albums.contains(where: { $0.id == remembered.id }) || remembered.id == rootWithChildren.id {
+                await selectAndLoadFolder(remembered)
+            } else if let firstAlbum = albums.first {
+                await selectAndLoadFolder(firstAlbum)
+            } else {
+                await selectAndLoadFolder(rootWithChildren)
+            }
+        } catch is CancellationError {
+            guard currentGen == locationSelectionGeneration else { return }
+            self.connectionState = .idle
+        } catch {
+            guard currentGen == locationSelectionGeneration else { return }
+            self.connectionState = .failed(error.localizedDescription)
         }
     }
     
@@ -378,21 +385,20 @@ public final class StorageLocationManager {
             let discoveredShares = try await worker.connectAndListShares(server: server, password: pass, connectionID: connID)
             guard currentGen == locationSelectionGeneration else { return }
             guard !discoveredShares.isEmpty else {
-                await worker.disconnect()
-                guard currentGen == locationSelectionGeneration else { return }
-                connectionState = .failed(String(localized: .Strings.networkingErrorNoSharedFolders))
-                currentConnectionID = ""
-                folderTree = []
+                await resetConnectionState(
+                    expectedGeneration: currentGen,
+                    newState: .failed(String(localized: .Strings.networkingErrorNoSharedFolders))
+                )
                 return
             }
-            
+
             // Connection verified! Save server credentials for future use
             await saveValidatedConnection(host: cleanHost, user: user, pass: pass, hostname: hostname)
             guard currentGen == locationSelectionGeneration else { return }
             if let saved = savedConnections.first(where: { $0.id == server.id }) {
                 self.currentLocation = StorageLocation(smb: saved)
             }
-            
+
             self.selectedShare = nil
             self.selectedFolder = nil
             self.activeFolderID = nil
@@ -401,18 +407,21 @@ public final class StorageLocationManager {
             self.folderTree = discoveredShares
             self.connectionState = .connected
         } catch is CancellationError {
-            await worker.disconnect()
-            guard currentGen == locationSelectionGeneration else { return }
-            self.connectionState = .idle
-            self.currentConnectionID = ""
-            self.folderTree = []
+            await resetConnectionState(expectedGeneration: currentGen, newState: .idle)
         } catch {
-            await worker.disconnect()
-            guard currentGen == locationSelectionGeneration else { return }
-            self.connectionState = .failed(String(localized: .Strings.networkingErrorConnectionFailed(error.localizedDescription)))
-            self.currentConnectionID = ""
-            self.folderTree = []
+            await resetConnectionState(
+                expectedGeneration: currentGen,
+                newState: .failed(String(localized: .Strings.networkingErrorConnectionFailed(error.localizedDescription)))
+            )
         }
+    }
+
+    private func resetConnectionState(expectedGeneration: UInt64, newState: StorageLocationConnectionState) async {
+        await worker.disconnect()
+        guard expectedGeneration == locationSelectionGeneration else { return }
+        self.connectionState = newState
+        self.currentConnectionID = ""
+        self.folderTree = []
     }
     
     // MARK: - Refresh Shares & Current Folder
@@ -421,52 +430,55 @@ public final class StorageLocationManager {
     public func refreshSharesAndFolders() async {
         errorMessage = nil
         if currentLocation?.kind == .photos {
-            isLoading = true
-            do {
-                let rootItem = try await photosWorker.activateLocation()
-                let (albums, _) = try await photosWorker.listContents(at: rootItem)
-                var rootWithChildren = rootItem
-                rootWithChildren.children = albums.isEmpty ? nil : albums
-                self.folderTree = [rootWithChildren]
-                self.isLoading = false
-                if let current = selectedFolder {
-                    await selectAndLoadFolder(current)
-                } else if let firstAlbum = albums.first {
-                    await selectAndLoadFolder(firstAlbum)
-                }
-            } catch {
-                self.errorMessage = error.localizedDescription
-                self.isLoading = false
-            }
+            await refreshPhotosTree()
             return
         }
-        
         if let folderLoc = currentLocation?.folderLocation {
-            isLoading = true
-            do {
-                let (rootItem, updatedBookmark) = try await localWorker.activateLocation(folderLoc)
-                if let newBookmark = updatedBookmark {
-                    updateBookmarkData(newBookmark, for: folderLoc)
-                }
-                let existingChildren = self.folderTree.first?.children
-                var rootWithPreserved = rootItem
-                if let existingChildren {
-                    rootWithPreserved.children = existingChildren
-                }
-                self.folderTree = [rootWithPreserved]
-                self.isLoading = false
-                if let current = selectedFolder {
-                    await selectAndLoadFolder(current)
-                } else {
-                    await selectAndLoadFolder(rootItem)
-                }
-            } catch {
-                self.errorMessage = error.localizedDescription
-                self.isLoading = false
-            }
+            await refreshLocalFolderTree(folderLoc)
             return
         }
-        
+        await refreshSMBTrees()
+    }
+
+    private func refreshPhotosTree() async {
+        isLoading = true
+        do {
+            let rootItem = try await photosWorker.activateLocation()
+            let (albums, _) = try await photosWorker.listContents(at: rootItem)
+            var rootWithChildren = rootItem
+            rootWithChildren.children = albums.isEmpty ? nil : albums
+            self.folderTree = [rootWithChildren]
+            self.isLoading = false
+            if let target = selectedFolder ?? albums.first {
+                await selectAndLoadFolder(target)
+            }
+        } catch {
+            self.errorMessage = error.localizedDescription
+            self.isLoading = false
+        }
+    }
+
+    private func refreshLocalFolderTree(_ folderLoc: SavedFolderLocation) async {
+        isLoading = true
+        do {
+            let (rootItem, updatedBookmark) = try await localWorker.activateLocation(folderLoc)
+            if let newBookmark = updatedBookmark {
+                updateBookmarkData(newBookmark, for: folderLoc)
+            }
+            var rootWithPreserved = rootItem
+            if let existingChildren = self.folderTree.first?.children {
+                rootWithPreserved.children = existingChildren
+            }
+            self.folderTree = [rootWithPreserved]
+            self.isLoading = false
+            await selectAndLoadFolder(selectedFolder ?? rootItem)
+        } catch {
+            self.errorMessage = error.localizedDescription
+            self.isLoading = false
+        }
+    }
+
+    private func refreshSMBTrees() async {
         do {
             let refreshedShares = try await worker.refreshShares()
             let existingChildrenMap = Dictionary(
@@ -482,7 +494,6 @@ public final class StorageLocationManager {
                 }
                 return updated
             }
-            
             if let current = selectedFolder {
                 await selectAndLoadFolder(current)
             }
@@ -490,7 +501,6 @@ public final class StorageLocationManager {
             self.errorMessage = String(localized: .Strings.networkingErrorRefreshSharesFailed(error.localizedDescription))
         }
     }
-    
 
     /// Human-readable formatted string indicating total media cache disk usage.
     public var mediaCacheSize: String = "…"

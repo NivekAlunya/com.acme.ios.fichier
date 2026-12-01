@@ -290,6 +290,22 @@ public final class TVImageViewerViewModel {
         prefetchTask?.cancel()
         guard !items.isEmpty else { return }
 
+        let candidates = computePrefetchCandidates()
+        guard !candidates.isEmpty else { return }
+
+        prefetchTask = Task { [weak self] in
+            guard let self else { return }
+            for candidate in candidates {
+                guard !Task.isCancelled, !self.isTornDown else { break }
+                if let image = await self.fetchImage(for: candidate) {
+                    guard !Task.isCancelled, !self.isTornDown else { break }
+                    self.cacheImage(image, for: candidate.id)
+                }
+            }
+        }
+    }
+
+    private func computePrefetchCandidates() -> [MediaSourceItem] {
         var indicesToPrefetch: [Int] = []
         if currentIndex + 1 < items.count {
             indicesToPrefetch.append(currentIndex + 1)
@@ -303,22 +319,10 @@ public final class TVImageViewerViewModel {
             indicesToPrefetch.append(currentIndex + 2)
         }
 
-        let candidates = indicesToPrefetch.compactMap { idx -> MediaSourceItem? in
+        return indicesToPrefetch.compactMap { idx -> MediaSourceItem? in
             guard idx >= 0 && idx < items.count else { return nil }
             let itm = items[idx]
             return imageCache[itm.id] == nil ? itm : nil
-        }
-        guard !candidates.isEmpty else { return }
-
-        prefetchTask = Task { [weak self] in
-            guard let self else { return }
-            for candidate in candidates {
-                guard !Task.isCancelled, !self.isTornDown else { break }
-                if let image = await self.fetchImage(for: candidate) {
-                    guard !Task.isCancelled, !self.isTornDown else { break }
-                    self.cacheImage(image, for: candidate.id)
-                }
-            }
         }
     }
 
@@ -419,57 +423,70 @@ public final class TVImageViewerViewModel {
             if !pendingAdvanceOnPagination && bufferedAhead >= targetBufferCount {
                 break
             }
-
-            let page = nextPageToFetch
-            do {
-                let fetched = try await source.fetchItems(
-                    in: context.folder,
-                    sortBy: context.sortKey,
-                    order: context.sortOrder,
-                    page: page,
-                    pageSize: context.pageSize
-                )
-                guard !Task.isCancelled, !isTornDown else { break }
-
-                nextPageToFetch = page + 1
-                if fetched.count < context.pageSize {
-                    hasMoreSourcePages = false
-                }
-
-                let newImages = Self.filterAndDeduplicateImages(fetched, existingIDs: &seenItemIDs)
-                if !newImages.isEmpty {
-                    items.append(contentsOf: newImages)
-                    if pendingAdvanceOnPagination && currentIndex < items.count - 1 {
-                        pendingAdvanceOnPagination = false
-                        pendingAdvanceWrapOnEnd = false
-                        transitionDirection = .forward
-                        currentIndex += 1
-                        loadCurrentImage()
-                    }
-                }
-            } catch is CancellationError {
-                break
-            } catch {
-                if !Task.isCancelled && !isTornDown {
-                    hasMoreSourcePages = false
-                }
+            let shouldContinue = await fetchNextLookaheadPage(from: source, context: context)
+            if !shouldContinue {
                 break
             }
         }
 
-        if pendingAdvanceOnPagination {
-            let shouldWrap = pendingAdvanceWrapOnEnd
-            pendingAdvanceOnPagination = false
-            pendingAdvanceWrapOnEnd = false
-            if currentIndex < items.count - 1 {
-                transitionDirection = .forward
-                currentIndex += 1
-                loadCurrentImage()
-            } else if shouldWrap && items.count > 1 {
-                transitionDirection = .forward
-                currentIndex = 0
-                loadCurrentImage()
+        completePendingAdvanceIfNeeded()
+    }
+
+    private func fetchNextLookaheadPage(
+        from source: any MediaSource,
+        context: TVViewerPaginationContext
+    ) async -> Bool {
+        let page = nextPageToFetch
+        do {
+            let fetched = try await source.fetchItems(
+                in: context.folder,
+                sortBy: context.sortKey,
+                order: context.sortOrder,
+                page: page,
+                pageSize: context.pageSize
+            )
+            guard !Task.isCancelled, !isTornDown else { return false }
+
+            nextPageToFetch = page + 1
+            if fetched.count < context.pageSize {
+                hasMoreSourcePages = false
             }
+
+            let newImages = Self.filterAndDeduplicateImages(fetched, existingIDs: &seenItemIDs)
+            if !newImages.isEmpty {
+                items.append(contentsOf: newImages)
+                if pendingAdvanceOnPagination && currentIndex < items.count - 1 {
+                    pendingAdvanceOnPagination = false
+                    pendingAdvanceWrapOnEnd = false
+                    transitionDirection = .forward
+                    currentIndex += 1
+                    loadCurrentImage()
+                }
+            }
+            return true
+        } catch is CancellationError {
+            return false
+        } catch {
+            if !Task.isCancelled && !isTornDown {
+                hasMoreSourcePages = false
+            }
+            return false
+        }
+    }
+
+    private func completePendingAdvanceIfNeeded() {
+        guard pendingAdvanceOnPagination else { return }
+        let shouldWrap = pendingAdvanceWrapOnEnd
+        pendingAdvanceOnPagination = false
+        pendingAdvanceWrapOnEnd = false
+        if currentIndex < items.count - 1 {
+            transitionDirection = .forward
+            currentIndex += 1
+            loadCurrentImage()
+        } else if shouldWrap && items.count > 1 {
+            transitionDirection = .forward
+            currentIndex = 0
+            loadCurrentImage()
         }
     }
 

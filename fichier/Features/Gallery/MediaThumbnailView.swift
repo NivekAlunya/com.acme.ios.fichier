@@ -259,18 +259,8 @@ public struct MediaThumbnailView: View {
     /// Asynchronously fetches or downloads the thumbnail from cache, updating image state cooperatively.
     private func loadThumbnail() async {
         let taskKey = "\(item.id)-\(manager.thumbnailVersions[item.id] ?? 0)"
-        if currentKey != taskKey {
-            if !currentKey.hasPrefix("\(item.id)-") {
-                // Different media item (cell reuse): discard stale thumbnail immediately
-                self.image = nil
-            }
-            self.currentKey = taskKey
-            self.retryCount = 0
-            self.loadFailed = false
-        } else if image != nil {
-            return
-        }
-        
+        guard prepareLoadState(for: taskKey) else { return }
+
         if let cached = await manager.cachedThumbnail(for: item, maxDimension: maxDimension) {
             guard !Task.isCancelled else { return }
             self.image = cached
@@ -285,37 +275,54 @@ public struct MediaThumbnailView: View {
         guard !Task.isCancelled else { return }
 
         if let loaded {
-            withAnimation(.easeIn(duration: 0.2)) {
-                self.image = loaded
-                self.loadFailed = false
+            applyLoadedThumbnail(loaded)
+        } else {
+            await handleMissingThumbnail()
+        }
+    }
+
+    private func prepareLoadState(for taskKey: String) -> Bool {
+        if currentKey != taskKey {
+            if !currentKey.hasPrefix("\(item.id)-") {
+                // Different media item (cell reuse): discard stale thumbnail immediately
+                self.image = nil
             }
-        } else if item.isPDF {
+            self.currentKey = taskKey
+            self.retryCount = 0
+            self.loadFailed = false
+            return true
+        }
+        return image == nil
+    }
+
+    private func applyLoadedThumbnail(_ loaded: UIImage) {
+        withAnimation(.easeIn(duration: 0.2)) {
+            self.image = loaded
+            self.loadFailed = false
+        }
+    }
+
+    private func handleMissingThumbnail() async {
+        if item.isPDF {
             // Remote PDF without a cached thumbnail: display lightweight SwiftUI placeholder without error
             self.loadFailed = false
-        } else if item.isVideo {
-            if retryCount < 1 {
-                retryCount += 1
-                try? await Task.sleep(for: .milliseconds(1500))
-                guard !Task.isCancelled && self.image == nil else { return }
-                await ThumbnailPrefetchCoordinator.shared.waitUntilScrollIdle()
-                guard !Task.isCancelled && self.image == nil else { return }
-                let retryLoaded = await manager.downloadThumbnail(for: item, maxDimension: maxDimension)
-                guard !Task.isCancelled else { return }
-                if let retryLoaded {
-                    withAnimation(.easeIn(duration: 0.2)) {
-                        self.image = retryLoaded
-                        self.loadFailed = false
-                    }
-                } else {
-                    withAnimation {
-                        self.loadFailed = true
-                    }
-                }
-            } else {
-                withAnimation {
-                    self.loadFailed = true
-                }
+            return
+        }
+        guard item.isVideo, retryCount < 1 else {
+            withAnimation {
+                self.loadFailed = true
             }
+            return
+        }
+        retryCount += 1
+        try? await Task.sleep(for: .milliseconds(1500))
+        guard !Task.isCancelled && self.image == nil else { return }
+        await ThumbnailPrefetchCoordinator.shared.waitUntilScrollIdle()
+        guard !Task.isCancelled && self.image == nil else { return }
+        let retryLoaded = await manager.downloadThumbnail(for: item, maxDimension: maxDimension)
+        guard !Task.isCancelled else { return }
+        if let retryLoaded {
+            applyLoadedThumbnail(retryLoaded)
         } else {
             withAnimation {
                 self.loadFailed = true
