@@ -12,6 +12,8 @@ import FichierKit
 /// Launches the primary `WindowGroup` scene embedding `MediaBrowserSplitView`, the root visual coordinator.
 @main
 struct FichierApp: App {
+    @State private var themeStore = FichierThemeStore.shared
+
     init() {
         // According to Apple's BSD Sockets & Multitasking documentation:
         // "By default, a SIGPIPE signal is sent to the process when a write to a socket or pipe fails
@@ -28,7 +30,8 @@ struct FichierApp: App {
     var body: some Scene {
         WindowGroup {
             MediaBrowserSplitView()
-                .tint(FichierTheme.accent)
+                .fichierThemeRoot(store: themeStore)
+                .preferredColorScheme(themeStore.appearanceMode.colorScheme)
         }
     }
 }

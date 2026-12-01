@@ -19,6 +19,8 @@ import FichierKit
 /// - **Resilience**: Features automatic single retry after 1.5 seconds for video frame extraction failures,
 ///   and provides a manual tap-to-retry button upon permanent error.
 public struct MediaThumbnailView: View {
+    @Environment(\.fichierTheme) private var theme
+
     /// Shared storage location manager handling thumbnail caches and workers.
     public var manager: StorageLocationManager
     
@@ -114,7 +116,7 @@ public struct MediaThumbnailView: View {
                             ZStack(alignment: .leading) {
                                 Color.black.opacity(0.4)
                                 
-                                FichierTheme.accent
+                                theme.accent
                                     .scaleEffect(x: max(0, min(1, CGFloat(progress))), y: 1, anchor: .leading)
                             }
                             .frame(height: barHeight)

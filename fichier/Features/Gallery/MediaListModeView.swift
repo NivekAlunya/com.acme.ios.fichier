@@ -9,6 +9,7 @@ import FichierKit
 /// Vertical list mode presentation rendering subfolders and detailed media metadata rows.
 @MainActor
 struct MediaListModeView: View {
+    @Environment(\.fichierTheme) private var theme
     let manager: StorageLocationManager
     let folders: [MediaItem]
     let pictures: [MediaItem]
@@ -80,7 +81,7 @@ struct MediaListModeView: View {
                                 HStack(spacing: 12) {
                                     Image(systemName: "folder.fill")
                                         .font(.title3)
-                                        .foregroundColor(FichierTheme.accent)
+                                        .foregroundColor(theme.accent)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(subfolder.name)
                                             .foregroundColor(.primary)

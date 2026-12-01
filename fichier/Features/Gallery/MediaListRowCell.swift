@@ -11,6 +11,8 @@ import FichierKit
 /// Features a compact thumbnail image (52x52 pt), title label with favorite indicator,
 /// formatted file size and timestamp, and interactive selection checkbox toggles.
 struct MediaListRowCell: View {
+    @Environment(\.fichierTheme) private var theme
+
     /// Storage location manager providing thumbnail caching and retrieval.
     var manager: StorageLocationManager
     
@@ -50,7 +52,7 @@ struct MediaListRowCell: View {
             if isSelectionMode {
                 ZStack {
                     Circle()
-                        .fill(isSelected ? FichierTheme.secondaryAccent : Color.clear)
+                        .fill(isSelected ? theme.secondaryAccent : Color.clear)
                         .frame(width: 22, height: 22)
                     if isSelected {
                         Image(systemName: "checkmark")
@@ -102,7 +104,7 @@ struct MediaListRowCell: View {
                     if isVideoFinished {
                         Image(systemName: "checkmark")
                             .font(.subheadline.weight(.bold))
-                            .foregroundStyle(FichierTheme.secondaryAccent)
+                            .foregroundStyle(theme.secondaryAccent)
                     }
                 }
             }

@@ -37,6 +37,7 @@ struct MediaGridView: View {
     let onSelectPicture: (MediaItem, [MediaItem]) -> Void
 
     @State private var viewModel: MediaGridViewModel
+    @Environment(\.fichierTheme) private var theme
 
     init(
         manager: StorageLocationManager,
@@ -117,8 +118,8 @@ struct MediaGridView: View {
                 }
             }
         }
-        .tint(FichierTheme.tertiaryAccent)
-        .foregroundStyle(FichierTheme.tertiaryAccent)
+        .tint(theme.tertiaryAccent)
+        .foregroundStyle(theme.tertiaryAccent)
     }
 
     private func beginRenameSelected() {
@@ -176,11 +177,7 @@ struct MediaGridView: View {
                                     AppHapticFeedback.medium()
                                 },
                                 onRefresh: {
-                                    if let folder = viewModel.manager.selectedFolder {
-                                        await viewModel.manager.selectAndLoadFolder(folder)
-                                    } else {
-                                        await viewModel.manager.refreshSharesAndFolders()
-                                    }
+                                    await viewModel.manager.refreshCurrentFolder()
                                 },
                                 onRequestRename: { item in
                                     viewModel.itemToRename = item
@@ -240,11 +237,7 @@ struct MediaGridView: View {
                                     AppHapticFeedback.medium()
                                 },
                                 onRefresh: {
-                                    if let folder = viewModel.manager.selectedFolder {
-                                        await viewModel.manager.selectAndLoadFolder(folder)
-                                    } else {
-                                        await viewModel.manager.refreshSharesAndFolders()
-                                    }
+                                    await viewModel.manager.refreshCurrentFolder()
                                 },
                                 onRequestRename: { item in
                                     viewModel.itemToRename = item
@@ -707,9 +700,9 @@ struct MediaGridView: View {
                         } label: {
                             Image(systemName: "arrow.up.folder")
                                 .fontWeight(.semibold)
-                                .foregroundColor(viewModel.manager.parentFolder != nil ? FichierTheme.accent : .secondary.opacity(0.35))
+                                .foregroundColor(viewModel.manager.parentFolder != nil ? theme.accent : .secondary.opacity(0.35))
                         }
-                        .tint(FichierTheme.accent)
+                        .tint(theme.accent)
                         .disabled(viewModel.manager.parentFolder == nil)
                         .accessibilityLabel(parentFolderAccessibilityLabel)
                         
@@ -720,9 +713,9 @@ struct MediaGridView: View {
                             } label: {
                                 Image(systemName: "folder.badge.plus")
                                     .fontWeight(.semibold)
-                                    .foregroundColor(FichierTheme.accent)
+                                    .foregroundColor(theme.accent)
                             }
-                            .tint(FichierTheme.accent)
+                            .tint(theme.accent)
                             .accessibilityLabel(Text(.Strings.commonNewFolder))
                         }
                         
@@ -733,9 +726,9 @@ struct MediaGridView: View {
                                 }
                             } label: {
                                 Image(systemName: viewMode.selectionIconName)
-                                    .foregroundStyle(FichierTheme.secondaryAccent)
+                                    .foregroundStyle(theme.secondaryAccent)
                             }
-                            .tint(FichierTheme.secondaryAccent)
+                            .tint(theme.secondaryAccent)
                             .accessibilityLabel(.Strings.galleryButtonSelect)
                         }
                         
@@ -747,8 +740,8 @@ struct MediaGridView: View {
                                     Label(.Strings.galleryViewModeList, systemImage: "list.bullet").tag(ViewMode.list)
                                 }
                             }
-                            .tint(FichierTheme.accent)
-                            .foregroundStyle(FichierTheme.accent)
+                            .tint(theme.accent)
+                            .foregroundStyle(theme.accent)
                             
                             if viewMode == .grid {
                                 Section(.Strings.galleryMenuGridDensity) {
@@ -758,8 +751,8 @@ struct MediaGridView: View {
                                         }
                                     }
                                 }
-                                .tint(FichierTheme.accent)
-                                .foregroundStyle(FichierTheme.accent)
+                                .tint(theme.accent)
+                                .foregroundStyle(theme.accent)
                             }
                             
                             filterMenuSection
@@ -771,8 +764,8 @@ struct MediaGridView: View {
                                     }
                                 }
                             }
-                            .tint(FichierTheme.secondaryAccent)
-                            .foregroundStyle(FichierTheme.secondaryAccent)
+                            .tint(theme.secondaryAccent)
+                            .foregroundStyle(theme.secondaryAccent)
                             
                             Section(.Strings.galleryMenuSlideshow) {
                                 Picker(.Strings.slideshowPickerTransition, selection: $transitionStyle) {
@@ -783,8 +776,8 @@ struct MediaGridView: View {
                                 
                                 SlideshowDurationPickerView(selection: $slideshowInterval)
                             }
-                            .tint(FichierTheme.accent)
-                            .foregroundStyle(FichierTheme.accent)
+                            .tint(theme.accent)
+                            .foregroundStyle(theme.accent)
                             
                             Section(String(localized: .Strings.gallerySectionDiskCache(viewModel.manager.mediaCacheSize))) {
                                 Button(role: .destructive) {
@@ -808,14 +801,12 @@ struct MediaGridView: View {
                             #endif
                         } label: {
                             Image(systemName: (viewModel.mediaFilter != .all || viewModel.favoriteFilter != .all || viewModel.watchFilter != .all) ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                                .foregroundStyle(FichierTheme.tertiaryAccent)
+                                .foregroundStyle(theme.tertiaryAccent)
                         }
-                        .tint(FichierTheme.tertiaryAccent)
+                        .tint(theme.tertiaryAccent)
                         
                         Button {
-                            if let folder = viewModel.manager.selectedFolder {
-                                Task { await viewModel.manager.selectAndLoadFolder(folder) }
-                            }
+                            Task { await viewModel.manager.refreshCurrentFolder() }
                         } label: {
                             Image(systemName: "arrow.clockwise")
                         }

@@ -21,6 +21,8 @@ struct AppSettingsView: View {
     var manager: StorageLocationManager?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(FichierThemeStore.self) private var themeStore
     
     // Gallery & Slideshow Settings
     @AppStorage("slideshow_timer_interval") private var slideshowInterval: Double = 3.0
@@ -43,6 +45,9 @@ struct AppSettingsView: View {
     @State private var latestCrashReportURL: URL?
     
     var body: some View {
+        @Bindable var themeStore = themeStore
+        let effectiveScheme = themeStore.appearanceMode.colorScheme ?? colorScheme
+        let activeTheme = themeStore.skin.palette(for: effectiveScheme)
         NavigationStack {
             Form {
                 // 1. iOS System Settings (Local Network, Permissions, Language)
@@ -69,6 +74,33 @@ struct AppSettingsView: View {
                 }
                 #endif
                 
+                // 1b. Theme & Appearance
+                Section {
+                    Picker(.Strings.settingsThemeSkin, selection: $themeStore.skin) {
+                        ForEach(FichierThemeSkin.allCases) { skin in
+                            HStack(spacing: 8) {
+                                Text(skinTitle(for: skin))
+                                Spacer()
+                                FichierThemeSwatchView(palette: skin.palette)
+                            }
+                            .tag(skin)
+                        }
+                    }
+                    .pickerStyle(.inline)
+
+                    Picker(.Strings.settingsAppearanceMode, selection: $themeStore.appearanceMode) {
+                        ForEach(FichierAppearanceMode.allCases) { mode in
+                            Text(appearanceTitle(for: mode))
+                                .tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text(.Strings.settingsSectionAppearance)
+                } footer: {
+                    Text(.Strings.settingsAppearanceFooter)
+                }
+
                 // 2. Storage & Cache Management
                 Section {
                     LabeledContent(.Strings.settingsCacheSize, value: cacheSizeString)
@@ -174,6 +206,8 @@ struct AppSettingsView: View {
             #if !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .scrollContentBackground(activeTheme.showsAtmosphericBackground(in: effectiveScheme) ? .hidden : .automatic)
+            .fichierAtmosphericBackground()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(.Strings.commonDone) {
@@ -191,6 +225,8 @@ struct AppSettingsView: View {
             }
             #endif
         }
+        .fichierThemeRoot(store: themeStore)
+        .preferredColorScheme(themeStore.appearanceMode.colorScheme)
     }
     
     /// Formatted application version and build string from the main bundle dictionary.
@@ -198,6 +234,26 @@ struct AppSettingsView: View {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         return "\(version) (\(build))"
+    }
+
+    private func skinTitle(for skin: FichierThemeSkin) -> LocalizedStringResource {
+        switch skin {
+        case .classic:
+            return .Strings.themeSkinClassic
+        case .matrix:
+            return .Strings.themeSkinMatrix
+        }
+    }
+
+    private func appearanceTitle(for mode: FichierAppearanceMode) -> LocalizedStringResource {
+        switch mode {
+        case .system:
+            return .Strings.appearanceModeSystem
+        case .light:
+            return .Strings.appearanceModeLight
+        case .dark:
+            return .Strings.appearanceModeDark
+        }
     }
     
     /// Asynchronously deletes all cached thumbnails and downloaded media files, updating telemetry.

@@ -34,6 +34,8 @@ struct MediaThumbnailCell: View {
     /// Grid density sizing used for responsive typography and badge scaling.
     var gridSize: GridSize = .medium
 
+    @Environment(\.fichierTheme) private var theme
+
     /// Maximum pixel bounding dimension for downsampled thumbnail decoding.
     var maxDimension: CGFloat = MediaCacheManager.standardThumbnailDimension
 
@@ -96,7 +98,7 @@ struct MediaThumbnailCell: View {
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(
-                    isSelected ? FichierTheme.secondaryAccent : Color.primary.opacity(0.10),
+                    isSelected ? theme.secondaryAccent : Color.primary.opacity(0.10),
                     lineWidth: isSelected ? 2.5 : 1
                 )
         }
@@ -160,20 +162,20 @@ struct MediaThumbnailCell: View {
     private var videoFinishedBadge: some View {
         Image(systemName: "checkmark")
             .font(gridSize.iconFont)
-            .foregroundColor(FichierTheme.secondaryAccent)
+            .foregroundColor(theme.secondaryAccent)
     }
 
     @ViewBuilder
     private var selectionBadge: some View {
         let checkSize: CGFloat = gridSize == .large ? 22 : 18
         Circle()
-            .fill(isSelected ? FichierTheme.secondaryAccent : Color.black.opacity(0.45))
+            .fill(isSelected ? theme.secondaryAccent : Color.black.opacity(0.45))
             .frame(width: checkSize, height: checkSize)
             .overlay {
                 if isSelected {
                     Image(systemName: "checkmark")
                         .font(gridSize.iconFont)
-                        .foregroundColor(FichierTheme.onAccentDark)
+                        .foregroundColor(theme.onAccentDark)
                 }
             }
             .overlay(
@@ -244,7 +246,7 @@ struct MediaThumbnailCell: View {
         if item.isVideo, case .inProgress(let progress) = VideoPlaybackStore.shared.status(for: item), progress > 0 {
             ProgressView(value: min(max(progress, 0), 1))
                 .progressViewStyle(.linear)
-                .tint(FichierTheme.tertiaryAccent)
+                .tint(theme.tertiaryAccent)
                 .background(Color.black.opacity(0.35))
         }
     }

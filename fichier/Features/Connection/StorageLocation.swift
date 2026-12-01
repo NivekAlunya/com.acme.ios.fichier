@@ -112,12 +112,12 @@ nonisolated public struct StorageLocation: Identifiable, Hashable, Sendable {
         }
     }
     
-    /// The accent color associated with this storage provider kind in the sidebar UI.
+    /// The theme-aware accent color associated with this storage provider kind in the sidebar UI.
     @MainActor
-    public var iconColor: Color {
+    public func iconColor(for theme: FichierThemePalette) -> Color {
         switch kind {
         case .smb:
-            return FichierTheme.accent
+            return theme.accent
         case .localFolder:
             return .orange
         case .iCloudFolder:
