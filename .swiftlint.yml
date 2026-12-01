@@ -47,8 +47,8 @@ large_tuple:
   error: 5
 
 cyclomatic_complexity:
-  warning: 25
-  error: 35
+  warning: 10
+  error: 20
 
 # Custom rules enforcing Swift Concurrency & Workspace Rules
 custom_rules:

@@ -490,7 +490,6 @@ public final class StorageLocationManager {
             self.errorMessage = String(localized: .Strings.networkingErrorRefreshSharesFailed(error.localizedDescription))
         }
     }
-    
 
     /// Human-readable formatted string indicating total media cache disk usage.
     public var mediaCacheSize: String = "…"

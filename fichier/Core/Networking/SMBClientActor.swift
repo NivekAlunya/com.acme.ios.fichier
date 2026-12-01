@@ -343,5 +343,4 @@ actor SMBClientActor {
 
         return (folders, pictures)
     }
-
 }
