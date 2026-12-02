@@ -76,7 +76,7 @@ public final class AppNavigationCoordinator {
         rootFolder = folder
         router.popToRoot()
         if showDetailOnCompact {
-            preferredCompactColumn = .detail
+            showDetailColumn()
         }
     }
 
@@ -94,13 +94,13 @@ public final class AppNavigationCoordinator {
         }
         guard activeFolder?.id != folder.id else {
             if showDetailOnCompact {
-                preferredCompactColumn = .detail
+                showDetailColumn()
             }
             return
         }
         router.push(.folder(folder))
         if showDetailOnCompact {
-            preferredCompactColumn = .detail
+            showDetailColumn()
         }
     }
 
@@ -145,6 +145,22 @@ public final class AppNavigationCoordinator {
         let pushedDestinations = chain.dropFirst().map { AppNavigationDestination.folder($0) }
         router.replacePath(pushedDestinations)
         if showDetailOnCompact {
+            showDetailColumn()
+        }
+    }
+
+    /// Forces a compact `NavigationSplitView` to transition to the detail column.
+    ///
+    /// When the user returns to the sidebar via the system back button or swipe gesture,
+    /// `preferredCompactColumn` can remain `.detail`. Toggling through `.sidebar` before
+    /// setting `.detail` guarantees SwiftUI observes a state change and presents the detail view.
+    public func showDetailColumn() {
+        if preferredCompactColumn == .detail {
+            preferredCompactColumn = .sidebar
+            Task { @MainActor [weak self] in
+                self?.preferredCompactColumn = .detail
+            }
+        } else {
             preferredCompactColumn = .detail
         }
     }

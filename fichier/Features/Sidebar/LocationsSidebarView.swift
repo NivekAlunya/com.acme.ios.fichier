@@ -129,13 +129,6 @@ public struct LocationsSidebarView: View {
                     .accessibilityLabel(.Strings.sidebarMenuAddLocation)
                 }
             }
-            
-            if viewModel.manager.hasSelectedDrive {
-                SidebarFolderTreeView(
-                    manager: viewModel.manager,
-                    onSelectFolder: onSelectFolder
-                )
-            }
         }
         .refreshable {
             if viewModel.manager.hasSelectedDrive {
