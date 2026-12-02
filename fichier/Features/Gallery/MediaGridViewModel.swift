@@ -69,14 +69,6 @@ final class MediaGridViewModel {
         manager.selectedFolder?.id ?? "root"
     }
 
-    var parentFolderAccessibilityLabel: String {
-        if let parentName = manager.parentFolder?.name {
-            String(localized: .Strings.galleryNavigateParentFolder(parentName))
-        } else {
-            String(localized: .Strings.galleryParentFolder)
-        }
-    }
-
     // MARK: - Filtered and Sorted Data Pipeline
 
     func filterAndSortData(sortOption: SortOption) -> (folders: [MediaItem], pictures: [MediaItem]) {

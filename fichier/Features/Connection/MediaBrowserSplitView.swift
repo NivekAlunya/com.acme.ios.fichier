@@ -167,16 +167,6 @@ public struct MediaBrowserSplitView: View {
                     await storageManager.selectAndLoadFolder(subfolder)
                 }
             },
-            onNavigateUp: {
-                if navigation.canNavigateUp {
-                    navigation.popFolder()
-                } else if let parent = storageManager.parentFolder {
-                    navigation.openRootFolder(parent)
-                    Task {
-                        await storageManager.selectAndLoadFolder(parent)
-                    }
-                }
-            },
             onStartSlideshow: { currentDisplayPictures in
                 AppKeyboardDismissal.dismiss()
                 navigation.presentSlideshow(from: currentDisplayPictures)
@@ -187,6 +177,56 @@ public struct MediaBrowserSplitView: View {
             }
         )
         .navigationTitle(folder.name)
+        #if !os(tvOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarRole(.editor)
+        #endif
+        .toolbarTitleMenu {
+            let pathItems = navigation.finderPathItems(
+                for: folder,
+                coordinator: storageManager.navigationCoordinator,
+                in: storageManager.folderTree
+            )
+            Section {
+                ForEach(pathItems) { pathFolder in
+                    Button {
+                        guard pathFolder.id != folder.id else { return }
+                        navigation.navigateToFolderInStack(pathFolder)
+                        Task {
+                            await storageManager.selectAndLoadFolder(pathFolder)
+                        }
+                    } label: {
+                        Label(
+                            pathFolder.name,
+                            systemImage: pathFolder.id == folder.id
+                                ? "checkmark.circle.fill"
+                                : (storageManager.navigationCoordinator.isRootFolder(pathFolder) ? "externaldrive" : "folder")
+                        )
+                    }
+                    .disabled(pathFolder.id == folder.id)
+                }
+            }
+
+            let subfolders = storageManager.selectedFolder?.id == folder.id
+                ? storageManager.currentFolders.sorted {
+                    $0.name.localizedStandardCompare($1.name) == .orderedAscending
+                }
+                : []
+            if !subfolders.isEmpty {
+                Section(.Strings.folders) {
+                    ForEach(subfolders) { subfolder in
+                        Button {
+                            navigation.pushFolder(subfolder)
+                            Task {
+                                await storageManager.selectAndLoadFolder(subfolder)
+                            }
+                        } label: {
+                            Label(subfolder.name, systemImage: "folder")
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var emptyFolderSelectionView: some View {

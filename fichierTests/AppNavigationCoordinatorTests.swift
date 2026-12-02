@@ -123,4 +123,30 @@ struct AppNavigationCoordinatorTests {
         #expect(coordinator.activePDFContext?.item.id == pdf.id)
         #endif
     }
+
+    @Test("Finder path items list current folder down to root and support direct jump")
+    func finderPathItemsAndDirectJump() {
+        let navigation = AppNavigationCoordinator()
+        let folderCoordinator = FolderNavigationCoordinator()
+        let root = makeFolder(name: "Share", path: "/")
+        let trips = makeFolder(name: "Trips", path: "/Trips")
+        let year = makeFolder(name: "2026", path: "/Trips/2026")
+        let paris = makeFolder(name: "Paris", path: "/Trips/2026/Paris")
+
+        navigation.openRootFolder(root)
+        navigation.pushFolder(trips)
+        navigation.pushFolder(year)
+        navigation.pushFolder(paris)
+
+        let pathItems = navigation.finderPathItems(for: paris, coordinator: folderCoordinator, in: [])
+        #expect(pathItems.map(\.path) == ["/Trips/2026/Paris", "/Trips/2026", "/Trips", "/"])
+
+        navigation.navigateToFolderInStack(trips)
+        #expect(navigation.router.path == [.folder(trips)])
+        #expect(navigation.activeFolder?.id == trips.id)
+
+        navigation.navigateToFolderInStack(root)
+        #expect(navigation.router.isAtRoot)
+        #expect(navigation.activeFolder?.id == root.id)
+    }
 }

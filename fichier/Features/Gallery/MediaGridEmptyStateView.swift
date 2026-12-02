@@ -15,9 +15,7 @@ struct MediaGridEmptyStateView: View {
     let searchText: String
     let selectedFolderName: String?
     let hasSelectedFolder: Bool
-    let parentFolderName: String?
     let onRetry: () -> Void
-    let onNavigateToParent: (() -> Void)?
     
     init(
         isLoading: Bool,
@@ -25,18 +23,14 @@ struct MediaGridEmptyStateView: View {
         searchText: String,
         selectedFolderName: String?,
         hasSelectedFolder: Bool,
-        parentFolderName: String? = nil,
-        onRetry: @escaping () -> Void,
-        onNavigateToParent: (() -> Void)? = nil
+        onRetry: @escaping () -> Void
     ) {
         self.isLoading = isLoading
         self.errorMessage = errorMessage
         self.searchText = searchText
         self.selectedFolderName = selectedFolderName
         self.hasSelectedFolder = hasSelectedFolder
-        self.parentFolderName = parentFolderName
         self.onRetry = onRetry
-        self.onNavigateToParent = onNavigateToParent
     }
     
     var body: some View {
@@ -67,19 +61,6 @@ struct MediaGridEmptyStateView: View {
                 )
             } description: {
                 Text(.Strings.galleryEmptyFolderDescription(selectedFolderName ?? String(localized: .Strings.galleryEmptyFolderDefaultName)))
-            } actions: {
-                if let parentFolderName, let onNavigateToParent {
-                    Button {
-                        onNavigateToParent()
-                    } label: {
-                        Label(
-                            String(localized: .Strings.galleryNavigateParentFolder(parentFolderName)),
-                            systemImage: "arrow.up.folder"
-                        )
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .foregroundStyle(theme.onAccentDark)
-                }
             }
         }
     }

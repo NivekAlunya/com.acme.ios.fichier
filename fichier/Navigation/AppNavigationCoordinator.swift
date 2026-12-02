@@ -122,6 +122,52 @@ public final class AppNavigationCoordinator {
         return rootFolder
     }
 
+    /// Navigates directly to an ancestor folder by popping the `NavigationStack` to that level.
+    ///
+    /// - Parameter folder: Target folder selected from the path menu.
+    public func navigateToFolderInStack(_ folder: MediaItem) {
+        if let rootFolder, rootFolder.id == folder.id {
+            router.popToRoot()
+            return
+        }
+
+        if let targetIndex = router.path.lastIndex(where: {
+            $0.folderItem.id == folder.id || $0.folderItem.path == folder.path
+        }) {
+            let nextIndex = router.path.index(after: targetIndex)
+            if nextIndex < router.path.endIndex {
+                router.path.removeSubrange(nextIndex..<router.path.endIndex)
+            }
+            return
+        }
+
+        openRootFolder(folder, showDetailOnCompact: false)
+    }
+
+    /// Returns the folder path ordered from `folder` up to the root folder (Finder title-menu order).
+    ///
+    /// Prefers the live `NavigationStack` entries (`rootFolder` + `router.path`) so menu items
+    /// match pushed destinations by exact identity, falling back to `FolderNavigationCoordinator`.
+    ///
+    /// - Parameters:
+    ///   - folder: Current folder being viewed.
+    ///   - coordinator: Folder hierarchy coordinator used as fallback when stack history is unavailable.
+    ///   - folderTree: Loaded sidebar tree nodes.
+    /// - Returns: Ordered array starting with `folder` and ending with the root folder.
+    public func finderPathItems(
+        for folder: MediaItem,
+        coordinator: FolderNavigationCoordinator,
+        in folderTree: [MediaItem]
+    ) -> [MediaItem] {
+        if let rootFolder {
+            let stackFolders = [rootFolder] + router.path.map(\.folderItem)
+            if let currentIndex = stackFolders.lastIndex(where: { $0.id == folder.id }) {
+                return Array(stackFolders[...currentIndex].reversed())
+            }
+        }
+        return Array(buildAncestorChain(to: folder, coordinator: coordinator, in: folderTree).reversed())
+    }
+
     /// Opens a folder selected from the sidebar, reconstructing its ancestor chain so
     /// `NavigationStack` back navigation traverses cleanly up to the drive/share root.
     ///
