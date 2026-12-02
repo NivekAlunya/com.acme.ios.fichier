@@ -65,8 +65,6 @@ public struct TVThumbnailView: View {
 
     private func loadThumbnail() async {
         thumbnailImage = nil
-        isLoading = true
-        defer { isLoading = false }
 
         if item.type == .folder {
             let icon = await item.linkedFolderIcon()
@@ -75,10 +73,17 @@ public struct TVThumbnailView: View {
         }
 
         let isCached = await isPrecached(item: item)
-        if !isCached {
-            await ThumbnailPrefetchCoordinator.shared.waitUntilScrollIdle()
-            guard !Task.isCancelled else { return }
+        if isCached {
+            if let cachedImage = await fetchThumbnailOnce(), !Task.isCancelled {
+                thumbnailImage = cachedImage
+                return
+            }
         }
+
+        guard !Task.isCancelled else { return }
+        isLoading = true
+        defer { isLoading = false }
+
         let loaded = await fetchThumbnailOnce()
 
         if let loaded {
@@ -99,8 +104,6 @@ public struct TVThumbnailView: View {
 
     private func retryVideoThumbnail() async {
         try? await Task.sleep(for: .milliseconds(1500))
-        guard !Task.isCancelled else { return }
-        await ThumbnailPrefetchCoordinator.shared.waitUntilScrollIdle()
         guard !Task.isCancelled else { return }
         let retried = await fetchThumbnailOnce()
         if let retried, !Task.isCancelled {
