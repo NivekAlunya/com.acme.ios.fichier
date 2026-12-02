@@ -221,7 +221,7 @@ public final class VideoPlayerController {
         let isExtended = effectiveKind.map { $0 == .extended } ?? SupportedMediaTypes.isExtendedVideo(extension: ext)
         
         // 1. If local file or cached locally, play immediately from file
-        if let localURL = item.localURL ?? (MediaCacheManager.shared.hasCachedVideo(for: item) ? MediaCacheManager.shared.localVideoURL(for: item) : nil) {
+        if let localURL = resolvedLocalURL(for: item) {
             self.shareableVideoURL = localURL
             if isExtended {
                 setupExtendedEngine(with: localURL, for: item)
@@ -581,6 +581,15 @@ public final class VideoPlayerController {
         }
     }
     
+    private func resolvedLocalURL(for item: MediaItem) -> URL? {
+        if let localURL = item.localURL {
+            return localURL
+        }
+        return MediaCacheManager.shared.hasCachedVideo(for: item)
+            ? MediaCacheManager.shared.localVideoURL(for: item)
+            : nil
+    }
+
     func handleEngineFailure(_ rawDescription: String) {
         guard engineKind == .native,
               !hasAttemptedFallback,
@@ -696,33 +705,36 @@ public final class VideoPlayerController {
         hideControlsTask?.cancel()
         hideControlsTask = nil
         seekCoordinator.reset()
-        loadTask?.cancel()
-        loadTask = nil
         folderIconTask?.cancel()
         folderIconTask = nil
         cameraRollExporter.cancel()
-        loaderDelegate?.cancelAll()
-        loaderDelegate = nil
-        currentAsset?.resourceLoader.setDelegate(nil, queue: nil)
-        currentAsset = nil
-        
-        clearCallbacks(for: engine)
-        extendedEngine?.tearDown()
-        extendedEngine = nil
-        nativeEngine?.tearDown()
-        nativeEngine = nil
-        engine = nil
-        
-        player?.pause()
-        player = nil
-        pipCoordinator.reset()
-        isPiPActive = false
+        tearDownActiveEngines()
         playbackState = .idle
         errorMessage = nil
         
         if deactivateAudioSession {
             VideoAudioSessionCoordinator.enqueueSessionDeactivation()
         }
+    }
+
+    private func tearDownActiveEngines() {
+        loadTask?.cancel()
+        loadTask = nil
+        loaderDelegate?.cancelAll()
+        loaderDelegate = nil
+        currentAsset?.resourceLoader.setDelegate(nil, queue: nil)
+        currentAsset = nil
+        clearCallbacks(for: extendedEngine)
+        extendedEngine?.tearDown()
+        extendedEngine = nil
+        clearCallbacks(for: nativeEngine)
+        nativeEngine?.tearDown()
+        nativeEngine = nil
+        engine = nil
+        player?.pause()
+        player = nil
+        pipCoordinator.reset()
+        isPiPActive = false
     }
     
     private func clearCallbacks(for engine: (any PlayerEngine)?) {
