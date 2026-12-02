@@ -28,6 +28,10 @@ struct MediaGridView: View {
     /// Optional closure invoked when the user selects a subfolder to navigate into.
     /// If `nil`, the view defaults to driving folder navigation directly through `manager.selectAndLoadFolder(_:)`.
     var onSelectFolder: ((MediaItem) -> Void)?
+
+    /// Optional closure invoked when the user triggers upward parent navigation.
+    /// If `nil`, the view falls back to navigating to `manager.parentFolder`.
+    var onNavigateUp: (() -> Void)?
     
     /// Optional closure invoked when starting a fullscreen slideshow presentation with the current set of filtered pictures.
     var onStartSlideshow: (([MediaItem]) -> Void)?
@@ -43,11 +47,13 @@ struct MediaGridView: View {
         manager: StorageLocationManager,
         viewerTransitionNamespace: Namespace.ID? = nil,
         onSelectFolder: ((MediaItem) -> Void)? = nil,
+        onNavigateUp: (() -> Void)? = nil,
         onStartSlideshow: (([MediaItem]) -> Void)? = nil,
         onSelectPicture: @escaping (MediaItem, [MediaItem]) -> Void
     ) {
         self.viewerTransitionNamespace = viewerTransitionNamespace
         self.onSelectFolder = onSelectFolder
+        self.onNavigateUp = onNavigateUp
         self.onStartSlideshow = onStartSlideshow
         self.onSelectPicture = onSelectPicture
         // Note: SwiftUI view structs are transient and re-evaluated during parent updates.
@@ -291,7 +297,7 @@ struct MediaGridView: View {
                         }
                     },
                     onNavigateToParent: viewModel.manager.parentFolder.map { parent in
-                        { navigateToFolder(parent) }
+                        { navigateToParent(parent) }
                     }
                 )
             } else if !viewModel.searchText.isEmpty && displayPictures.isEmpty && displayFolders.isEmpty {
@@ -579,6 +585,17 @@ struct MediaGridView: View {
             Task {
                 await viewModel.manager.selectAndLoadFolder(folder)
             }
+        }
+    }
+
+    /// Navigates up to the parent folder, preferring `onNavigateUp` when embedded in a `NavigationStack`.
+    ///
+    /// - Parameter parent: Fallback parent folder when `onNavigateUp` is not provided.
+    func navigateToParent(_ parent: MediaItem) {
+        if let onNavigateUp {
+            onNavigateUp()
+        } else {
+            navigateToFolder(parent)
         }
     }
 }

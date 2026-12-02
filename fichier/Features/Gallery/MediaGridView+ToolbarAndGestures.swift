@@ -117,7 +117,7 @@ extension MediaGridView {
         HStack(spacing: 8) {
             Button {
                 if let parent = viewModel.manager.parentFolder {
-                    navigateToFolder(parent)
+                    navigateToParent(parent)
                 }
             } label: {
                 Image(systemName: "arrow.up.folder")
