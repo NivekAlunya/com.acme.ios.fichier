@@ -32,8 +32,11 @@ public struct VideoDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     
+    /// Optional external dismissal callback when presented as a full-screen overlay.
+    private let onDismiss: (() -> Void)?
+    
     /// Central video player controller driving state and playback.
-    @State private var controller: VideoPlayerController?
+    @State private var controller: VideoPlayerController
     
     /// Designated public initializer.
     ///
@@ -41,39 +44,42 @@ public struct VideoDetailView: View {
     ///   - manager: Shared storage location manager.
     ///   - videos: Array of candidate media items (filtered for video types).
     ///   - initialItem: Initial focused video media item.
+    ///   - onDismiss: Optional dismissal callback overriding environment `dismiss`.
     public init(
         manager: StorageLocationManager,
         videos: [MediaItem],
-        initialItem: MediaItem
+        initialItem: MediaItem,
+        onDismiss: (() -> Void)? = nil
     ) {
         self.manager = manager
         let sanitized = videos.filter { $0.isVideo }
-        self.videos = sanitized.isEmpty ? [initialItem] : sanitized
+        let resolvedVideos = sanitized.isEmpty ? [initialItem] : sanitized
+        self.videos = resolvedVideos
         self.initialItem = initialItem
+        self.onDismiss = onDismiss
+        self._controller = State(
+            initialValue: VideoPlayerController(
+                manager: manager,
+                videos: resolvedVideos,
+                initialItem: initialItem
+            )
+        )
     }
     
     public var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             
-            if let controller {
-                videoContent(controller: controller)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            videoContent(controller: controller)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(.dark)
         #if !os(tvOS)
         .statusBarHidden(true)
         #endif
         .onAppear {
             AppKeyboardDismissal.dismiss()
-            if controller == nil {
-                controller = VideoPlayerController(
-                    manager: manager,
-                    videos: videos,
-                    initialItem: initialItem
-                )
-            }
         }
     }
     
@@ -105,7 +111,7 @@ public struct VideoDetailView: View {
                     controller: controller,
                     onDismiss: {
                         controller.tearDownPlayer(deactivateAudioSession: true)
-                        dismiss()
+                        performDismiss()
                     }
                 )
             }
@@ -134,6 +140,14 @@ public struct VideoDetailView: View {
         }
         #endif
     }
+
+    private func performDismiss() {
+        if let onDismiss {
+            onDismiss()
+        } else {
+            dismiss()
+        }
+    }
     
     // MARK: - Hardware Keyboard Shortcuts
     
@@ -143,7 +157,7 @@ public struct VideoDetailView: View {
         Group {
             Button("") {
                 controller.tearDownPlayer(deactivateAudioSession: true)
-                dismiss()
+                performDismiss()
             }
             .keyboardShortcut(.escape, modifiers: [])
             

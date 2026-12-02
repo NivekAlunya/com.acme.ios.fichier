@@ -57,4 +57,14 @@ extension VideoPlaybackStore {
     public func clearPosition(for item: MediaItem) {
         clearPosition(for: item.id, fallbackKey: fallbackKey(for: item))
     }
+
+    /// Returns the persisted preferred playback engine for a `MediaItem`, if any.
+    public func preferredEngine(for item: MediaItem) -> PlayerEngineKind? {
+        preferredEngine(for: item.id, fallbackKey: fallbackKey(for: item))
+    }
+
+    /// Persists (or clears when `nil`) the preferred playback engine for a `MediaItem`.
+    public func setPreferredEngine(_ kind: PlayerEngineKind?, for item: MediaItem) {
+        setPreferredEngine(kind, for: item.id, fallbackKey: fallbackKey(for: item))
+    }
 }

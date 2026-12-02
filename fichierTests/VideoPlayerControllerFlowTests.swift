@@ -267,5 +267,40 @@ struct VideoPlayerControllerFlowTests {
         #expect(savedPosition == 42.0)
         #expect(controller.currentlyLoadedItem?.id == item.id)
     }
+
+    @Test("Native MP4 failure falls back to extended VLC engine and persists preference for future plays")
+    func nativeFailureFallsBackToExtendedAndPersistsPreference() {
+        let tempVideoURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fichier_fallback_test_\(UUID().uuidString).mp4")
+        FileManager.default.createFile(atPath: tempVideoURL.path, contents: Data())
+        defer { try? FileManager.default.removeItem(at: tempVideoURL) }
+
+        let item = MediaItem(
+            locationID: "local",
+            name: tempVideoURL.lastPathComponent,
+            rootName: "Temp",
+            path: tempVideoURL.lastPathComponent,
+            isDirectory: false,
+            localURL: tempVideoURL
+        )
+        defer { VideoPlaybackStore.shared.setPreferredEngine(nil, for: item) }
+
+        let manager = StorageLocationManager()
+        let controller = VideoPlayerController(manager: manager, videos: [item], initialItem: item)
+        defer { controller.tearDownPlayer(deactivateAudioSession: false) }
+
+        controller.setupPlayer(for: item)
+        #expect(controller.engineKind == .native)
+
+        controller.handleEngineFailure("Simulated AVPlayer decode failure")
+        #expect(controller.engineKind == .extended)
+        #expect(VideoPlaybackStore.shared.preferredEngine(for: item) == .extended)
+
+        // Subsequent setup for the same MP4 should start directly with extended (VLC)
+        let nextController = VideoPlayerController(manager: manager, videos: [item], initialItem: item)
+        defer { nextController.tearDownPlayer(deactivateAudioSession: false) }
+        nextController.setupPlayer(for: item)
+        #expect(nextController.engineKind == .extended)
+    }
 }
 #endif

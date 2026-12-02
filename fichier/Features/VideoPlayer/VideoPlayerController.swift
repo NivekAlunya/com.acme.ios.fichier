@@ -601,14 +601,30 @@ public final class VideoPlayerController {
         let targetItem = currentlyLoadedItem ?? currentItem
         hasAttemptedFallback = true
         VideoPlaybackStore.shared.setPreferredEngine(.extended, for: targetItem)
-        logw("Native player failed for item \(targetItem.id); falling back to VLCKit")
+        logw("Native player failed for \(targetItem.name); falling back to VLCKit")
 
-        // Tear down active engine resources while preserving item identity and playlist state.
-        tearDownActiveEngines()
+        // Tear down native resources while preserving item identity and playlist state.
+        loadTask?.cancel()
+        loadTask = nil
+        loaderDelegate?.cancelAll()
+        loaderDelegate = nil
+        currentAsset?.resourceLoader.setDelegate(nil, queue: nil)
+        currentAsset = nil
+        clearCallbacks(for: extendedEngine)
+        extendedEngine?.tearDown()
+        extendedEngine = nil
+        clearCallbacks(for: nativeEngine)
+        nativeEngine?.tearDown()
+        nativeEngine = nil
+        engine = nil
+        player?.pause()
+        player = nil
+        pipCoordinator.reset()
+        isPiPActive = false
         playbackState = .loading
         errorMessage = nil
 
-        if let localURL = resolvedLocalURL(for: targetItem) {
+        if let localURL = targetItem.localURL ?? (MediaCacheManager.shared.hasCachedVideo(for: targetItem) ? MediaCacheManager.shared.localVideoURL(for: targetItem) : nil) {
             self.shareableVideoURL = localURL
             setupExtendedEngine(with: localURL, for: targetItem)
             return

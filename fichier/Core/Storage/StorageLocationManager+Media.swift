@@ -242,6 +242,7 @@ extension StorageLocationManager {
     private func streamVideoThumbnail(for item: MediaItem, expectedFolderID: String?, maxDimension: CGFloat) async -> UIImage? {
         if Task.isCancelled { return nil }
         let sampleAttempt = await MainActor.run { self.thumbnailVersions[item.id, default: 0] }
+        let preferVLC = await MainActor.run { VideoPlaybackStore.shared.preferredEngine(for: item) == .extended }
         
         return try? await videoThumbnailLimiter.withPermit { () -> UIImage? in
             guard !Task.isCancelled else { return nil }
@@ -277,7 +278,8 @@ extension StorageLocationManager {
                 fileName: validItem.name,
                 fileSize: validItem.size,
                 maxDimension: maxDimension,
-                sampleAttempt: sampleAttempt
+                sampleAttempt: sampleAttempt,
+                preferVLC: preferVLC
             )
         }
     }

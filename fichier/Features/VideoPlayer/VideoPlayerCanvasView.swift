@@ -49,6 +49,7 @@ public struct VideoPlayerCanvasView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         #if !os(tvOS)
         .overlay {
