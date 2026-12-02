@@ -141,6 +141,8 @@ public final class VideoPlayerController {
     private var folderIconTask: Task<Void, Never>?
     var resumeBannerTask: Task<Void, Never>?
     var lastControlsToggleTime: Date = .distantPast
+    private var hasAttemptedFallback: Bool = false
+    private var isExplicitEngineOverride: Bool = false
 
     isolated deinit {
         loadTask?.cancel()
@@ -202,6 +204,8 @@ public final class VideoPlayerController {
         currentPlaybackSeconds = 0
         totalDurationSeconds = 0
         tearDownPlayer(deactivateAudioSession: false)
+        hasAttemptedFallback = false
+        isExplicitEngineOverride = (preferredKind != nil)
         currentlyLoadedItem = item
         showControls = true
         playbackState = .loading
@@ -213,10 +217,11 @@ public final class VideoPlayerController {
         VideoAudioSessionCoordinator.enqueuePlaybackSessionActivation()
         
         let ext = (item.name as NSString).pathExtension
-        let isExtended = preferredKind.map { $0 == .extended } ?? SupportedMediaTypes.isExtendedVideo(extension: ext)
+        let effectiveKind = preferredKind ?? VideoPlaybackStore.shared.preferredEngine(for: item)
+        let isExtended = effectiveKind.map { $0 == .extended } ?? SupportedMediaTypes.isExtendedVideo(extension: ext)
         
         // 1. If local file or cached locally, play immediately from file
-        if let localURL = item.localURL ?? (MediaCacheManager.shared.hasCachedVideo(for: item) ? MediaCacheManager.shared.localVideoURL(for: item) : nil) {
+        if let localURL = resolvedLocalURL(for: item) {
             self.shareableVideoURL = localURL
             if isExtended {
                 setupExtendedEngine(with: localURL, for: item)
@@ -352,6 +357,7 @@ public final class VideoPlayerController {
         let targetItem = currentlyLoadedItem ?? currentItem
         VideoPlaybackStore.shared.clearPosition(for: targetItem)
         let nextKind: PlayerEngineKind = (engineKind == .native) ? .extended : .native
+        VideoPlaybackStore.shared.setPreferredEngine(nextKind, for: targetItem)
         setupPlayer(for: targetItem, preferredEngine: nextKind)
     }
     
@@ -394,7 +400,8 @@ public final class VideoPlayerController {
         }
         
         native.play()
-        if case .failed = native.playbackState {
+        if case .failed(let message) = native.playbackState {
+            handleEngineFailure(message)
             return
         }
         if isRemoteStream && avPlayer.timeControlStatus != .playing {
@@ -461,7 +468,7 @@ public final class VideoPlayerController {
             self.availableChapters = native.availableChapters
         }
         native.onError = { [weak self] error in
-            self?.presentPlaybackError(error.localizedDescription)
+            self?.handleEngineFailure(error.localizedDescription)
         }
         native.onPlaybackEnded = { [weak self] in
             self?.handlePlaybackCompletion()
@@ -554,7 +561,7 @@ public final class VideoPlayerController {
     private func handleEngineStateUpdate(_ state: PlayerPlaybackState) {
         let wasPlaying = playbackState.isPlaying
         if case .failed(let message) = state {
-            presentPlaybackError(message)
+            handleEngineFailure(message)
             return
         }
         if seekCoordinator.isFinishingSeek && state == .paused {
@@ -574,6 +581,44 @@ public final class VideoPlayerController {
         }
     }
     
+    private func resolvedLocalURL(for item: MediaItem) -> URL? {
+        if let localURL = item.localURL {
+            return localURL
+        }
+        return MediaCacheManager.shared.hasCachedVideo(for: item)
+            ? MediaCacheManager.shared.localVideoURL(for: item)
+            : nil
+    }
+
+    func handleEngineFailure(_ rawDescription: String) {
+        guard engineKind == .native,
+              !hasAttemptedFallback,
+              !isExplicitEngineOverride else {
+            presentPlaybackError(rawDescription)
+            return
+        }
+
+        let targetItem = currentlyLoadedItem ?? currentItem
+        hasAttemptedFallback = true
+        VideoPlaybackStore.shared.setPreferredEngine(.extended, for: targetItem)
+        logw("Native player failed for item \(targetItem.id); falling back to VLCKit")
+
+        // Tear down active engine resources while preserving item identity and playlist state.
+        tearDownActiveEngines()
+        playbackState = .loading
+        errorMessage = nil
+
+        if let localURL = resolvedLocalURL(for: targetItem) {
+            self.shareableVideoURL = localURL
+            setupExtendedEngine(with: localURL, for: targetItem)
+            return
+        }
+
+        loadTask = Task { @MainActor [weak self] in
+            await self?.loadRemoteOrPhotosStream(for: targetItem, isExtended: true)
+        }
+    }
+
     func presentPlaybackError(_ rawDescription: String) {
         let sanitized = VideoPlayerErrorSanitizer.sanitize(rawDescription)
         let localizedDesc = String(localized: .Strings.videoPlayerErrorPlayback(sanitized))
@@ -644,33 +689,36 @@ public final class VideoPlayerController {
         hideControlsTask?.cancel()
         hideControlsTask = nil
         seekCoordinator.reset()
-        loadTask?.cancel()
-        loadTask = nil
         folderIconTask?.cancel()
         folderIconTask = nil
         cameraRollExporter.cancel()
-        loaderDelegate?.cancelAll()
-        loaderDelegate = nil
-        currentAsset?.resourceLoader.setDelegate(nil, queue: nil)
-        currentAsset = nil
-        
-        clearCallbacks(for: engine)
-        extendedEngine?.tearDown()
-        extendedEngine = nil
-        nativeEngine?.tearDown()
-        nativeEngine = nil
-        engine = nil
-        
-        player?.pause()
-        player = nil
-        pipCoordinator.reset()
-        isPiPActive = false
+        tearDownActiveEngines()
         playbackState = .idle
         errorMessage = nil
         
         if deactivateAudioSession {
             VideoAudioSessionCoordinator.enqueueSessionDeactivation()
         }
+    }
+
+    private func tearDownActiveEngines() {
+        loadTask?.cancel()
+        loadTask = nil
+        loaderDelegate?.cancelAll()
+        loaderDelegate = nil
+        currentAsset?.resourceLoader.setDelegate(nil, queue: nil)
+        currentAsset = nil
+        clearCallbacks(for: extendedEngine)
+        extendedEngine?.tearDown()
+        extendedEngine = nil
+        clearCallbacks(for: nativeEngine)
+        nativeEngine?.tearDown()
+        nativeEngine = nil
+        engine = nil
+        player?.pause()
+        player = nil
+        pipCoordinator.reset()
+        isPiPActive = false
     }
     
     private func clearCallbacks(for engine: (any PlayerEngine)?) {
