@@ -134,7 +134,7 @@ extension VideoPlayerController {
               let current = player?.currentItem,
               item == current else { return }
         if let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error {
-            presentPlaybackError(error.localizedDescription)
+            handleEngineFailure(error.localizedDescription)
         }
     }
 
