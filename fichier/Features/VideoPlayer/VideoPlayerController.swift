@@ -601,6 +601,9 @@ public final class VideoPlayerController {
         loaderDelegate = nil
         currentAsset?.resourceLoader.setDelegate(nil, queue: nil)
         currentAsset = nil
+        clearCallbacks(for: extendedEngine)
+        extendedEngine?.tearDown()
+        extendedEngine = nil
         clearCallbacks(for: nativeEngine)
         nativeEngine?.tearDown()
         nativeEngine = nil
