@@ -31,9 +31,16 @@ public struct TVThumbnailView: View {
             }
         }
         .clipped()
-        .task(id: item.id) {
+        .task(id: taskIdentity) {
             await loadThumbnail()
         }
+    }
+
+    private var taskIdentity: String {
+        if item.type == .folder {
+            return "\(item.id)|\(FolderIconRevisionStore.shared.revision)"
+        }
+        return item.id
     }
 
     @ViewBuilder
@@ -64,18 +71,21 @@ public struct TVThumbnailView: View {
     }
 
     private func loadThumbnail() async {
-        thumbnailImage = nil
-
         if item.type == .folder {
             let icon = await item.linkedFolderIcon()
-            if !Task.isCancelled { thumbnailImage = icon }
+            if let icon, !Task.isCancelled {
+                thumbnailImage = icon
+            }
             return
         }
+
+        thumbnailImage = nil
 
         let isCached = await isPrecached(item: item)
         if isCached {
             if let cachedImage = await fetchThumbnailOnce(), !Task.isCancelled {
                 thumbnailImage = cachedImage
+                item.linkThumbnailAsFolderIconIfMissing(cachedImage)
                 return
             }
         }
