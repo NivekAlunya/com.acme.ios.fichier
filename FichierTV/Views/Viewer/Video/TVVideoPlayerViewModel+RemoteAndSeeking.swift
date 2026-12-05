@@ -30,7 +30,8 @@ extension TVVideoPlayerViewModel {
         .chapters: .chapters,
         .tracks: .tracks,
         .speed: .speed,
-        .pip: .pip
+        .pip: .pip,
+        .favorite: .favorite
     ]
 
     /// Synchronizes ViewModel row/button focus tracking with native tvOS Focus Engine changes.
@@ -429,12 +430,14 @@ extension TVVideoPlayerViewModel {
         case .tracks:
             activeFocusedButton = forward ? .speed : .chapters
         case .speed:
-            activeFocusedButton = forward ? (activeEngineKind == .native ? .pip : .switchEngine) : .tracks
+            activeFocusedButton = forward ? (activeEngineKind == .native ? .pip : .favorite) : .tracks
         case .pip:
-            activeFocusedButton = forward ? .switchEngine : .speed
+            activeFocusedButton = forward ? .favorite : .speed
+        case .favorite:
+            activeFocusedButton = forward ? .switchEngine : (activeEngineKind == .native ? .pip : .speed)
         case .switchEngine:
             if !forward {
-                activeFocusedButton = (activeEngineKind == .native) ? .pip : .speed
+                activeFocusedButton = .favorite
             }
         }
     }
@@ -457,6 +460,8 @@ extension TVVideoPlayerViewModel {
             openSpeedMenu()
         case .pip:
             togglePiP()
+        case .favorite:
+            toggleCurrentItemFavorite()
         }
     }
 

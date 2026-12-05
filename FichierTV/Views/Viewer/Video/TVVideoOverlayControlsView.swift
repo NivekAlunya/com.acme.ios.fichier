@@ -21,6 +21,7 @@ public struct TVVideoOverlayControlsView: View {
     public let remoteSeekPreview: TVRemoteSeekPreview?
     public let playbackRate: TVVideoPlaybackRate
     public let isPiPActive: Bool
+    public let isFavorite: Bool
     public let isChaptersSheetPresented: Bool
     public let isTracksSheetPresented: Bool
     public let isSpeedSheetPresented: Bool
@@ -41,6 +42,7 @@ public struct TVVideoOverlayControlsView: View {
     public let onOpenTracks: () -> Void
     public let onOpenSpeed: () -> Void
     public let onTogglePiP: () -> Void
+    public let onToggleFavorite: () -> Void
 
     @FocusState private var focusedTarget: TVVideoOverlayFocusTarget?
 
@@ -57,6 +59,7 @@ public struct TVVideoOverlayControlsView: View {
         remoteSeekPreview: TVRemoteSeekPreview? = nil,
         playbackRate: TVVideoPlaybackRate = .normal,
         isPiPActive: Bool = false,
+        isFavorite: Bool = false,
         isChaptersSheetPresented: Bool = false,
         isTracksSheetPresented: Bool,
         isSpeedSheetPresented: Bool = false,
@@ -76,7 +79,8 @@ public struct TVVideoOverlayControlsView: View {
         onOpenChapters: @escaping () -> Void = {},
         onOpenTracks: @escaping () -> Void,
         onOpenSpeed: @escaping () -> Void = {},
-        onTogglePiP: @escaping () -> Void = {}
+        onTogglePiP: @escaping () -> Void = {},
+        onToggleFavorite: @escaping () -> Void = {}
     ) {
         self.title = title
         self.engineKind = engineKind
@@ -90,6 +94,7 @@ public struct TVVideoOverlayControlsView: View {
         self.remoteSeekPreview = remoteSeekPreview
         self.playbackRate = playbackRate
         self.isPiPActive = isPiPActive
+        self.isFavorite = isFavorite
         self.isChaptersSheetPresented = isChaptersSheetPresented
         self.isTracksSheetPresented = isTracksSheetPresented
         self.isSpeedSheetPresented = isSpeedSheetPresented
@@ -110,6 +115,7 @@ public struct TVVideoOverlayControlsView: View {
         self.onOpenTracks = onOpenTracks
         self.onOpenSpeed = onOpenSpeed
         self.onTogglePiP = onTogglePiP
+        self.onToggleFavorite = onToggleFavorite
     }
 
     public var body: some View {
@@ -272,7 +278,26 @@ public struct TVVideoOverlayControlsView: View {
             font: .subheadline
         )
 
-        HStack(spacing: 24) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) {
+                buttonItems(style: buttonStyle)
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 16) {
+                    buttonItems(style: buttonStyle)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
+            }
+            .scrollClipDisabled()
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private func buttonItems(style buttonStyle: TVOverlayButtonStyle) -> some View {
             Button(action: onPrevious) {
                 Label(.Strings.commonPrevious, systemImage: "backward.end.fill")
             }
@@ -342,6 +367,18 @@ public struct TVVideoOverlayControlsView: View {
                 .accessibilityIdentifier("video_pip_button")
             }
 
+            Button(action: onToggleFavorite) {
+                Label(
+                    isFavorite ? .Strings.galleryActionRemoveFromFavorites : .Strings.galleryActionAddToFavorites,
+                    systemImage: isFavorite ? "heart.fill" : "heart"
+                )
+                .labelStyle(.iconOnly)
+            }
+            .buttonStyle(buttonStyle)
+            .focused($focusedTarget, equals: .favorite)
+            .accessibilityLabel(Text(isFavorite ? .Strings.galleryActionRemoveFromFavorites : .Strings.galleryActionAddToFavorites))
+            .accessibilityIdentifier("video_favorite_button")
+
             Button(action: onSwitchEngine) {
                 Label(
                     engineKind == .extended ? "AV" : "VLC",
@@ -352,6 +389,5 @@ public struct TVVideoOverlayControlsView: View {
             .focused($focusedTarget, equals: .switchEngine)
             .accessibilityLabel(engineKind == .extended ? "Switch to Native Player" : "Switch to VLC Player")
             .accessibilityIdentifier("video_switch_engine_button")
-        }
     }
 }
