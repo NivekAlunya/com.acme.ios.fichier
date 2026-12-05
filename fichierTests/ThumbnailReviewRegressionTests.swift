@@ -36,31 +36,16 @@ final class ThumbnailReviewRegressionTests: XCTestCase {
             "/photos/pic.jpg"
         )
 
-        let currentSubPath = MediaCacheManager.thumbnailCacheSubPath(for: item.path, isVideo: true)
-        let (currentKey, _, _) = manager.thumbnailKeys(
-            for: item.shareName,
-            path: currentSubPath,
-            dimension: MediaCacheManager.standardThumbnailDimension,
-            connectionID: item.connectionID
-        )
-        let (legacyV7Key, _, _) = manager.thumbnailKeys(
-            for: item.shareName,
-            path: "\(item.path)_vidstream_v7",
-            dimension: MediaCacheManager.standardThumbnailDimension,
-            connectionID: item.connectionID
-        )
+        let currentKey = manager.thumbnailKey(for: item)
 
         let sampleImage = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { ctx in
             ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
         }
         manager.saveThumbnail(sampleImage, for: currentKey)
-        manager.saveThumbnail(sampleImage, for: legacyV7Key)
         XCTAssertTrue(manager.hasThumbnail(for: currentKey))
-        XCTAssertTrue(manager.hasThumbnail(for: legacyV7Key))
 
         await manager.invalidateThumbnailCache(for: [item])
         XCTAssertFalse(manager.hasThumbnail(for: currentKey))
-        XCTAssertFalse(manager.hasThumbnail(for: legacyV7Key))
     }
 
     func testMigrateThumbnailCacheUsesCanonicalSubPath() async {
@@ -80,18 +65,8 @@ final class ThumbnailReviewRegressionTests: XCTestCase {
             isDirectory: false
         )
 
-        let (sourceKey, _, _) = manager.thumbnailKeys(
-            for: source.shareName,
-            path: MediaCacheManager.thumbnailCacheSubPath(for: source.path, isVideo: true),
-            dimension: MediaCacheManager.standardThumbnailDimension,
-            connectionID: source.connectionID
-        )
-        let (destKey, _, _) = manager.thumbnailKeys(
-            for: destination.shareName,
-            path: MediaCacheManager.thumbnailCacheSubPath(for: destination.path, isVideo: true),
-            dimension: MediaCacheManager.standardThumbnailDimension,
-            connectionID: destination.connectionID
-        )
+        let sourceKey = manager.thumbnailKey(for: source)
+        let destKey = manager.thumbnailKey(for: destination)
 
         let sampleImage = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { ctx in
             ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
@@ -137,12 +112,7 @@ final class ThumbnailReviewRegressionTests: XCTestCase {
         let missing = await storageManager.cachedThumbnail(for: item)
         XCTAssertNil(missing)
 
-        let (diskKey, _, _) = MediaCacheManager.shared.thumbnailKeys(
-            for: item.shareName,
-            path: MediaCacheManager.thumbnailCacheSubPath(for: item.path, isVideo: false),
-            dimension: MediaCacheManager.standardThumbnailDimension,
-            connectionID: item.connectionID
-        )
+        let diskKey = MediaCacheManager.shared.thumbnailKey(for: item)
         let sampleImage = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).image { ctx in
             ctx.fill(CGRect(x: 0, y: 0, width: 12, height: 12))
         }

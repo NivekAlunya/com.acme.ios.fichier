@@ -846,12 +846,7 @@ final class FileOperationsTests: XCTestCase {
             ctx.fill(CGRect(x: 0, y: 0, width: 10, height: 10))
         }
 
-        let (oldDiskKey, _, _) = MediaCacheManager.shared.thumbnailKeys(
-            for: item.shareName,
-            path: item.path,
-            dimension: MediaCacheManager.standardThumbnailDimension,
-            connectionID: item.connectionID
-        )
+        let oldDiskKey = MediaCacheManager.shared.thumbnailKey(for: item)
         MediaCacheManager.shared.saveThumbnail(sampleImage, for: oldDiskKey)
         XCTAssertTrue(MediaCacheManager.shared.hasThumbnail(for: oldDiskKey))
 
@@ -881,12 +876,7 @@ final class FileOperationsTests: XCTestCase {
         XCTAssertNotNil(worker.getCachedThumbnail(forKey: newMemoryKey))
 
         // 4. Verify disk cache was migrated
-        let (newDiskKey, _, _) = MediaCacheManager.shared.thumbnailKeys(
-            for: renamed.shareName,
-            path: renamed.path,
-            dimension: MediaCacheManager.standardThumbnailDimension,
-            connectionID: renamed.connectionID
-        )
+        let newDiskKey = MediaCacheManager.shared.thumbnailKey(for: renamed)
         XCTAssertTrue(MediaCacheManager.shared.hasThumbnail(for: newDiskKey))
 
         // 5. Verify downloadThumbnail succeeds and returns migrated thumbnail

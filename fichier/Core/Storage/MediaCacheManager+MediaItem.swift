@@ -82,27 +82,32 @@ nonisolated extension MediaCacheManager {
         #endif
     }
 
+    /// Resolves the thumbnail cache key for a `MediaItem`, using its metadata fingerprint when available.
+    public func thumbnailKey(
+        for item: MediaItem,
+        dimension: CGFloat = MediaCacheManager.standardThumbnailDimension
+    ) -> String {
+        let subPath = Self.thumbnailCacheSubPath(for: item.path, isVideo: item.isVideo)
+        return thumbnailKey(
+            for: item.shareName,
+            path: subPath,
+            name: item.name,
+            size: item.size,
+            modifiedDate: item.modifiedDate,
+            isVideo: item.isVideo,
+            dimension: dimension,
+            connectionID: item.connectionID
+        )
+    }
+
     /// Asynchronously migrates thumbnail, video, and document disk caches when an item is renamed.
     ///
     /// - Parameters:
     ///   - source: Original `MediaItem` before rename.
     ///   - destination: Mutated `MediaItem` after rename.
     public func migrateThumbnailCache(from source: MediaItem, to destination: MediaItem) async {
-        let sourceSubPath = Self.thumbnailCacheSubPath(for: source.path, isVideo: source.isVideo)
-        let destSubPath = Self.thumbnailCacheSubPath(for: destination.path, isVideo: destination.isVideo)
-
-        let sourceKey = cacheKey(
-            for: source.shareName,
-            path: sourceSubPath,
-            dimension: Self.standardThumbnailDimension,
-            connectionID: source.connectionID
-        )
-        let destKey = cacheKey(
-            for: destination.shareName,
-            path: destSubPath,
-            dimension: Self.standardThumbnailDimension,
-            connectionID: destination.connectionID
-        )
+        let sourceKey = thumbnailKey(for: source)
+        let destKey = thumbnailKey(for: destination)
 
         let sourceURL = thumbnailsDirectory.appendingPathComponent("\(sourceKey).jpg")
         let destURL = thumbnailsDirectory.appendingPathComponent("\(destKey).jpg")
@@ -134,17 +139,16 @@ nonisolated extension MediaCacheManager {
     
     private func collectThumbnailURLsToRemove(for items: [MediaItem]) -> [URL] {
         items.flatMap { item -> [URL] in
-            var urls = thumbnailURLs(for: item.shareName, path: item.path, connectionID: item.connectionID)
-            if item.isVideo {
-                let subPath = Self.thumbnailCacheSubPath(for: item.path, isVideo: true)
-                if subPath != item.path {
-                    urls.append(contentsOf: thumbnailURLs(for: item.shareName, path: subPath, connectionID: item.connectionID))
-                }
-                let legacySubPath = "\(item.path)_vidstream_v7"
-                if legacySubPath != subPath {
-                    urls.append(contentsOf: thumbnailURLs(for: item.shareName, path: legacySubPath, connectionID: item.connectionID))
-                }
-            }
+            let subPath = Self.thumbnailCacheSubPath(for: item.path, isVideo: item.isVideo)
+            var urls = thumbnailURLs(
+                for: item.shareName,
+                path: subPath,
+                name: item.name,
+                size: item.size,
+                modifiedDate: item.modifiedDate,
+                isVideo: item.isVideo,
+                connectionID: item.connectionID
+            )
             if item.isPDF {
                 urls.append(localDocumentURL(for: item))
             }
