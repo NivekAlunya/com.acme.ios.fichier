@@ -107,6 +107,8 @@ public final class TVVideoPlayerViewModel {
     var directSMBURL: URL?
     var vlcPlaybackOptions: VLCPlaybackOptions?
     private var smbResourceLoaderDelegate: SMBAVAssetResourceLoaderDelegate?
+    private var dedicatedPlaybackClient: (any SMBClientProtocol)?
+    private let playerResourceLoaderQueue = FichierResourceLoaderQueue.makePlayerQueue()
     private var hasAttemptedFallback: Bool = false
     var isRemoteCommandBridgeActive: Bool = false
     var lastLocalPlayPauseUptime: TimeInterval?
@@ -140,7 +142,20 @@ public final class TVVideoPlayerViewModel {
             return .speed
         case .pip:
             return .pip
+        case .favorite:
+            return .favorite
         }
+    }
+
+    /// `true` when the currently playing video is marked as a favorite.
+    public var isCurrentItemFavorite: Bool {
+        FavoritesManager.shared.isFavorite(currentItem)
+    }
+
+    /// Toggles favorite status for the currently playing video and resets overlay auto-hide.
+    public func toggleCurrentItemFavorite() {
+        FavoritesManager.shared.toggleFavorite(currentItem)
+        resetInactivityTimer()
     }
 
     public init(
@@ -201,6 +216,8 @@ public final class TVVideoPlayerViewModel {
     ///
     /// - Parameter preferredEngine: Optional engine kind override (`.native` or `.extended`).
     public func loadCurrentVideo(preferredEngine: PlayerEngineKind? = nil) {
+        MediaDetailStore.shared.setPlaybackActive(true)
+        Task { await SMBVideoThumbnailLoader.shared.setPlaybackActive(true) }
         errorMessage = nil
         hasAttemptedFallback = false
         resolvedMediaURL = nil
@@ -223,6 +240,7 @@ public final class TVVideoPlayerViewModel {
 
         smbResourceLoaderDelegate?.cancelAll()
         smbResourceLoaderDelegate = nil
+        dedicatedPlaybackClient = nil
 
         activeEngine.tearDown()
 
@@ -502,20 +520,22 @@ public final class TVVideoPlayerViewModel {
 
             if preferredKind == .native && totalSize > 0 {
                 self.smbResourceLoaderDelegate?.cancelAll()
+                let playbackClient = self.dedicatedPlaybackClient ?? sharesSource.makePlaybackClient()
+                self.dedicatedPlaybackClient = playbackClient
 
                 let streamURL = SMBAVAssetResourceLoaderDelegate.makeStreamURL(fileName: fileName)
                 let delegate = SMBAVAssetResourceLoaderDelegate(
-                    client: sharesSource.client,
+                    client: playbackClient,
                     share: share,
                     path: path,
                     fileName: fileName,
                     fileSize: totalSize,
-                    chunkSize: 512 * 1024
+                    chunkSize: 2 * 1024 * 1024
                 )
                 self.smbResourceLoaderDelegate = delegate
 
                 let asset = AVURLAsset(url: streamURL)
-                asset.resourceLoader.setDelegate(delegate, queue: FichierResourceLoaderQueue.shared)
+                asset.resourceLoader.setDelegate(delegate, queue: self.playerResourceLoaderQueue)
                 self.thumbnailCoordinator.registerAsset(asset, forAssetKey: itemID)
 
                 let playerItem = AVPlayerItem(asset: asset)
@@ -546,6 +566,8 @@ public final class TVVideoPlayerViewModel {
     }
 
     public func tearDown() {
+        MediaDetailStore.shared.setPlaybackActive(false)
+        Task { await SMBVideoThumbnailLoader.shared.setPlaybackActive(false) }
         hasDisappeared = false
         saveCurrentProgressSnapshot()
         clearRemoteSeekState()
@@ -555,6 +577,7 @@ public final class TVVideoPlayerViewModel {
         vlcPlaybackOptions = nil
         smbResourceLoaderDelegate?.cancelAll()
         smbResourceLoaderDelegate = nil
+        dedicatedPlaybackClient = nil
         deactivateRemoteCommandBridge()
         mediaLoadTask?.cancel()
         mediaLoadTask = nil
