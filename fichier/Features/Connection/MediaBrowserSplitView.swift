@@ -37,7 +37,7 @@ public struct MediaBrowserSplitView: View {
     @Namespace private var viewerTransitionNamespace
 
     @State private var miniPlayerCorner: MiniPlayerCorner = .bottomTrailing
-    @State private var splitViewSize: CGSize = .zero
+    @State private var miniPlayerContainerGeometry = MiniPlayerContainerGeometry()
 
     /// Default public initializer.
     public init() {}
@@ -165,10 +165,10 @@ public struct MediaBrowserSplitView: View {
             .navigationTransition(.zoom(sourceID: context.item.id, in: viewerTransitionNamespace))
         }
         #endif
-        .onGeometryChange(for: CGSize.self) { proxy in
-            proxy.size
-        } action: { newSize in
-            splitViewSize = newSize
+        .onGeometryChange(for: MiniPlayerContainerGeometry.self) { proxy in
+            MiniPlayerContainerGeometry(size: proxy.size, safeAreaInsets: proxy.safeAreaInsets)
+        } action: { newGeometry in
+            miniPlayerContainerGeometry = newGeometry
         }
         .overlay(alignment: .topLeading) {
             if navigation.videoPresentationMode == .mini,
@@ -176,7 +176,7 @@ public struct MediaBrowserSplitView: View {
                let controller = navigation.activeVideoController {
                 FloatingMiniPlayerView(
                     controller: controller,
-                    containerSize: splitViewSize,
+                    containerGeometry: miniPlayerContainerGeometry,
                     corner: $miniPlayerCorner,
                     onExpand: {
                         navigation.expandVideoPlayer()

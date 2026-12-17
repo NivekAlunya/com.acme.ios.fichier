@@ -27295,6 +27295,40 @@
         }
       }
     },
+    "video_player_action_expand": {
+      "comment": "Accessibility label for button expanding the floating mini video player to full screen",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Videoplayer vergrößern" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Expand Video Player" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ampliar reproductor de vídeo" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Agrandir le lecteur vidéo" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Espandi lettore video" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ビデオプレーヤーを拡大" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Videospeler uitvouwen" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Rozwiń odtwarzacz wideo" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Expandir leitor de vídeo" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "展开视频播放器" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "展開影片播放器" } }
+      }
+    },
+    "video_player_action_minimize": {
+      "comment": "Accessibility label for button minimizing the full-screen video player into a floating mini player",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Videoplayer minimieren" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Minimize Video Player" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Minimizar reproductor de vídeo" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réduire le lecteur vidéo" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Riduci a icona lettore video" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ビデオプレーヤーを最小化" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Videospeler minimaliseren" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Zminimalizuj odtwarzacz wideo" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Minimizar leitor de vídeo" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "最小化视频播放器" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "最小化影片播放器" } }
+      }
+    },
     "video_player_action_airplay": {
       "comment": "Accessibility label for AirPlay route picker button",
       "extractionState": "manual",

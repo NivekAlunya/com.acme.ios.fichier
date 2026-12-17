@@ -149,4 +149,47 @@ struct AppNavigationCoordinatorTests {
         #expect(navigation.router.isAtRoot)
         #expect(navigation.activeFolder?.id == root.id)
     }
+
+    @Test("Mini player lifecycle transitions preserve and release video session")
+    func miniPlayerLifecycleTransitions() {
+        let navigation = AppNavigationCoordinator()
+        let manager = StorageLocationManager()
+        let video1 = MediaItem(name: "clip1.mp4", path: "/clip1.mp4", isDirectory: false)
+        let video2 = MediaItem(name: "clip2.mp4", path: "/clip2.mp4", isDirectory: false)
+        let photo = MediaItem(name: "pic.jpg", path: "/pic.jpg", isDirectory: false)
+
+        navigation.presentVideo(manager: manager, item: video1, contextItems: [photo, video1, video2])
+        let initialController = navigation.activeVideoController
+        #expect(navigation.videoPresentationMode == .fullScreen)
+        #expect(initialController != nil)
+        #expect(navigation.activeVideoContext?.item.id == video1.id)
+        #expect(initialController?.videos.map(\.id) == [video1.id, video2.id])
+
+        navigation.minimizeVideoPlayer()
+        #expect(navigation.videoPresentationMode == .mini)
+        #expect(navigation.activeVideoContext == nil)
+        #expect(navigation.activeMiniVideoContext?.item.id == video1.id)
+        #expect(navigation.activeVideoController === initialController)
+
+        navigation.presentVideo(manager: manager, item: video1, contextItems: [photo, video1, video2])
+        #expect(navigation.videoPresentationMode == .fullScreen)
+        #expect(navigation.activeVideoController === initialController)
+        #expect(navigation.activeVideoContext?.item.id == video1.id)
+
+        navigation.minimizeVideoPlayer()
+        navigation.expandVideoPlayer()
+        #expect(navigation.videoPresentationMode == .fullScreen)
+        #expect(navigation.activeVideoContext?.item.id == video1.id)
+
+        navigation.presentVideo(manager: manager, item: video2, contextItems: [video1, video2])
+        #expect(navigation.videoPresentationMode == .fullScreen)
+        #expect(navigation.activeVideoController !== initialController)
+        #expect(navigation.activeVideoContext?.item.id == video2.id)
+
+        navigation.closeVideoPlayer()
+        #expect(navigation.videoPresentationMode == .hidden)
+        #expect(navigation.activeVideoController == nil)
+        #expect(navigation.activeVideoContext == nil)
+        #expect(navigation.activeMiniVideoContext == nil)
+    }
 }

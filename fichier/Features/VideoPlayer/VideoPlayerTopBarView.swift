@@ -138,6 +138,7 @@ public struct VideoPlayerTopBarView: View {
                 .shadow(color: .black.opacity(0.4), radius: 6, y: 2)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(.Strings.videoPlayerActionMinimize))
     }
     
     /// Compact volume slider bar bound to controller volume and mute state.

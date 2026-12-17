@@ -12,7 +12,7 @@ import FichierKit
 /// (expand, favorite, close, play/pause, and interactive scrub bar).
 struct FloatingMiniPlayerView: View {
     var controller: VideoPlayerController
-    let containerSize: CGSize
+    let containerGeometry: MiniPlayerContainerGeometry
     @Binding var corner: MiniPlayerCorner
     let onExpand: () -> Void
     let onClose: () -> Void
@@ -59,7 +59,7 @@ struct FloatingMiniPlayerView: View {
     }
 
     var body: some View {
-        let restOrigin = originPoint(for: corner, in: containerSize)
+        let restOrigin = originPoint(for: corner)
         miniPlayerCard(restOrigin: restOrigin)
             .offset(
                 x: restOrigin.x + dragOffset.width,
@@ -92,7 +92,7 @@ struct FloatingMiniPlayerView: View {
                 .onTapGesture {
                     toggleControlsVisibility()
                 }
-                .gesture(cornerDragGesture(in: containerSize, restOrigin: restOrigin))
+                .gesture(cornerDragGesture(restOrigin: restOrigin))
 
             if showControls {
                 controlsOverlay
@@ -132,6 +132,7 @@ struct FloatingMiniPlayerView: View {
                         .frame(width: 28, height: 28)
                         .background(Color.black.opacity(0.45), in: Circle())
                 }
+                .accessibilityLabel(Text(.Strings.videoPlayerActionExpand))
 
                 Spacer()
 
@@ -145,6 +146,7 @@ struct FloatingMiniPlayerView: View {
                         .frame(width: 28, height: 28)
                         .background(Color.black.opacity(0.45), in: Circle())
                 }
+                .accessibilityLabel(Text(isFavorite ? .Strings.galleryActionRemoveFromFavorites : .Strings.galleryActionAddToFavorites))
 
                 Button {
                     onClose()
@@ -154,6 +156,7 @@ struct FloatingMiniPlayerView: View {
                         .frame(width: 28, height: 28)
                         .background(Color.black.opacity(0.45), in: Circle())
                 }
+                .accessibilityLabel(Text(.Strings.commonClose))
             }
             .padding(.horizontal, 8)
             .padding(.top, 8)
@@ -179,6 +182,7 @@ struct FloatingMiniPlayerView: View {
                 }
                 .disabled(controller.videos.count <= 1)
                 .opacity(controller.videos.count <= 1 ? 0.4 : 1)
+                .accessibilityLabel(Text(.Strings.commonPrevious))
 
                 Button {
                     controller.togglePlayPause()
@@ -189,6 +193,7 @@ struct FloatingMiniPlayerView: View {
                         .frame(width: 44, height: 44)
                         .background(Color.black.opacity(0.5), in: Circle())
                 }
+                .accessibilityLabel(Text(controller.playbackState.isPlaying ? .Strings.commonPause : .Strings.commonPlay))
 
                 Button {
                     controller.goToNext()
@@ -201,6 +206,7 @@ struct FloatingMiniPlayerView: View {
                 }
                 .disabled(controller.videos.count <= 1)
                 .opacity(controller.videos.count <= 1 ? 0.4 : 1)
+                .accessibilityLabel(Text(.Strings.commonNext))
             }
 
             Spacer()
@@ -270,12 +276,13 @@ struct FloatingMiniPlayerView: View {
         .frame(height: 18)
     }
 
-    private func originPoint(for corner: MiniPlayerCorner, in containerSize: CGSize) -> CGPoint {
+    private func originPoint(for corner: MiniPlayerCorner) -> CGPoint {
         let inset: CGFloat = 14
-        let minX = inset
-        let maxX = max(minX, containerSize.width - inset - cardSize.width)
-        let minY = inset
-        let maxY = max(minY, containerSize.height - inset - cardSize.height)
+        let safe = containerGeometry.safeAreaInsets
+        let minX = safe.leading + inset
+        let maxX = max(minX, containerGeometry.size.width - safe.trailing - inset - cardSize.width)
+        let minY = safe.top + inset
+        let maxY = max(minY, containerGeometry.size.height - safe.bottom - inset - cardSize.height)
 
         switch corner {
         case .topLeading: return CGPoint(x: minX, y: minY)
@@ -285,7 +292,7 @@ struct FloatingMiniPlayerView: View {
         }
     }
 
-    private func cornerDragGesture(in containerSize: CGSize, restOrigin: CGPoint) -> some Gesture {
+    private func cornerDragGesture(restOrigin: CGPoint) -> some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .global)
             .onChanged { value in
                 guard livePinchScale == 1.0, !isScrubbing else { return }
@@ -300,8 +307,8 @@ struct FloatingMiniPlayerView: View {
                     x: restOrigin.x + cardSize.width / 2 + value.predictedEndTranslation.width,
                     y: restOrigin.y + cardSize.height / 2 + value.predictedEndTranslation.height
                 )
-                let isLeading = releasedCenter.x < containerSize.width / 2
-                let isTop = releasedCenter.y < containerSize.height / 2
+                let isLeading = releasedCenter.x < containerGeometry.size.width / 2
+                let isTop = releasedCenter.y < containerGeometry.size.height / 2
                 let targetCorner: MiniPlayerCorner
                 switch (isTop, isLeading) {
                 case (true, true): targetCorner = .topLeading
@@ -314,7 +321,7 @@ struct FloatingMiniPlayerView: View {
                     x: restOrigin.x + value.translation.width,
                     y: restOrigin.y + value.translation.height
                 )
-                let targetOrigin = originPoint(for: targetCorner, in: containerSize)
+                let targetOrigin = originPoint(for: targetCorner)
                 corner = targetCorner
                 dragOffset = CGSize(
                     width: currentOrigin.x - targetOrigin.x,
