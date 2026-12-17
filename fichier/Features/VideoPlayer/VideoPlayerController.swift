@@ -319,7 +319,8 @@ public final class VideoPlayerController {
            ) {
             let password = await self.manager.password(for: server)
             guard !Task.isCancelled else { return }
-            let options = VLCPlaybackOptions(
+            let options = VLCPlaybackOptions.forMedia(
+                fileSize: validItem.size,
                 username: server.username,
                 password: password
             )
@@ -352,7 +353,7 @@ public final class VideoPlayerController {
             path: validItem.smbRelativePath,
             fileName: validItem.name,
             fileSize: validItem.size,
-            chunkSize: 2 * 1024 * 1024
+            chunkSize: SMBAVAssetResourceLoaderDelegate.recommendedChunkSize(forFileSize: validItem.size)
         )
         self.loaderDelegate = delegate
 
@@ -361,7 +362,8 @@ public final class VideoPlayerController {
         asset.resourceLoader.setDelegate(delegate, queue: playerResourceLoaderQueue)
 
         let playerItem = AVPlayerItem(asset: asset)
-        playerItem.preferredForwardBufferDuration = 2.0
+        playerItem.preferredForwardBufferDuration =
+            SMBAVAssetResourceLoaderDelegate.recommendedForwardBufferDuration(forFileSize: validItem.size)
         self.setupNativeEngine(with: playerItem, for: validItem, isRemoteStream: true)
     }
 

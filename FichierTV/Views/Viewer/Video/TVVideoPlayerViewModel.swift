@@ -254,6 +254,7 @@ public final class TVVideoPlayerViewModel {
 
         if let localURL = item.localURL {
             resolvedMediaURL = localURL
+            vlcPlaybackOptions = VLCPlaybackOptions.forMedia(fileSize: item.size)
             mount(url: localURL, kind: initialKind)
         } else if let phID = item.phAssetIdentifier {
             loadPhotoKitVideo(assetIdentifier: phID, itemID: item.id, preferredKind: initialKind)
@@ -511,7 +512,8 @@ public final class TVVideoPlayerViewModel {
             }
 
             self.directSMBURL = resolvedSMBURL
-            self.vlcPlaybackOptions = VLCPlaybackOptions(
+            self.vlcPlaybackOptions = VLCPlaybackOptions.forMedia(
+                fileSize: totalSize,
                 username: sharesSource.server.username,
                 password: sharesSource.password
             )
@@ -530,7 +532,7 @@ public final class TVVideoPlayerViewModel {
                     path: path,
                     fileName: fileName,
                     fileSize: totalSize,
-                    chunkSize: 2 * 1024 * 1024
+                    chunkSize: SMBAVAssetResourceLoaderDelegate.recommendedChunkSize(forFileSize: totalSize)
                 )
                 self.smbResourceLoaderDelegate = delegate
 
@@ -539,7 +541,8 @@ public final class TVVideoPlayerViewModel {
                 self.thumbnailCoordinator.registerAsset(asset, forAssetKey: itemID)
 
                 let playerItem = AVPlayerItem(asset: asset)
-                playerItem.preferredForwardBufferDuration = 2.0
+                playerItem.preferredForwardBufferDuration =
+                    SMBAVAssetResourceLoaderDelegate.recommendedForwardBufferDuration(forFileSize: totalSize)
                 self.resolvedMediaURL = streamURL
                 self.mount(url: streamURL, kind: .native, playerItem: playerItem)
             } else {
