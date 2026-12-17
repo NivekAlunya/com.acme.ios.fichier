@@ -27,12 +27,6 @@ public struct MediaBrowserSplitView: View {
     /// Coordinator managing `NavigationStack` path, sheets, and media viewers.
     @State private var navigation = AppNavigationCoordinator()
 
-    /// Split view column visibility control (defaults to showing all columns on regular widths).
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
-
-    /// Column focus preference for compact iPhone size classes.
-    @State private var preferredCompactColumn: NavigationSplitViewColumn = .sidebar
-
     /// Tracks which location ID is currently in the process of connecting to show spinners.
     @State private var connectingLocationID: String?
 
@@ -47,8 +41,8 @@ public struct MediaBrowserSplitView: View {
 
     public var body: some View {
         NavigationSplitView(
-            columnVisibility: $columnVisibility,
-            preferredCompactColumn: $preferredCompactColumn
+            columnVisibility: $navigation.columnVisibility,
+            preferredCompactColumn: $navigation.preferredCompactColumn
         ) {
             LocationsSidebarView(
                 manager: storageManager,
@@ -69,7 +63,7 @@ public struct MediaBrowserSplitView: View {
                     )
                     Task {
                         await storageManager.selectAndLoadFolder(folder)
-                        preferredCompactColumn = .detail
+                        navigation.showDetailColumn()
                     }
                 }
             )
@@ -280,24 +274,24 @@ public struct MediaBrowserSplitView: View {
                 if let share = storageManager.selectedShare {
                     navigation.openRootFolder(share)
                     Task {
-                        if storageManager.selectedFolder?.id != share.id {
+                        if storageManager.loadedFolderID != share.id {
                             await storageManager.selectShare(share)
                         }
-                        preferredCompactColumn = .detail
+                        navigation.showDetailColumn()
                     }
                 } else {
-                    preferredCompactColumn = .sidebar
+                    navigation.preferredCompactColumn = .sidebar
                 }
             } else if let root = navigation.rootFolder ?? storageManager.folderTree.first ?? storageManager.selectedFolder {
                 navigation.openRootFolder(root)
                 Task {
-                    if storageManager.selectedFolder?.id != root.id {
+                    if storageManager.loadedFolderID != root.id {
                         await storageManager.selectAndLoadFolder(root)
                     }
-                    preferredCompactColumn = .detail
+                    navigation.showDetailColumn()
                 }
             } else {
-                preferredCompactColumn = .sidebar
+                navigation.preferredCompactColumn = .sidebar
             }
             return
         }
@@ -313,12 +307,11 @@ public struct MediaBrowserSplitView: View {
             if storageManager.isConnected {
                 if location.kind == .smb {
                     // Keep sidebar focused so the expanded shares list is immediately visible
-                    preferredCompactColumn = .sidebar
+                    navigation.preferredCompactColumn = .sidebar
                 } else if let root = storageManager.selectedFolder ?? storageManager.folderTree.first {
                     navigation.openRootFolder(root)
-                    preferredCompactColumn = .detail
                 } else {
-                    preferredCompactColumn = .sidebar
+                    navigation.preferredCompactColumn = .sidebar
                 }
             }
         }
@@ -332,7 +325,7 @@ public struct MediaBrowserSplitView: View {
         navigation.openRootFolder(share)
         Task {
             await storageManager.selectShare(share)
-            preferredCompactColumn = .detail
+            navigation.showDetailColumn()
         }
     }
 }

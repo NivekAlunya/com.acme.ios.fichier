@@ -447,6 +447,9 @@ public final class TVBrowserViewModel {
                             sourceID: sourceID,
                             share: share,
                             path: path,
+                            fileName: item.name,
+                            fileSize: item.size,
+                            modifiedDate: item.modifiedDate,
                             targetSize: targetSize
                         )
                         if alreadyCached { continue }

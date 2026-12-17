@@ -131,7 +131,15 @@ public struct TVThumbnailView: View {
             if let localURL = item.localURL, localURL.isFileURL {
                 return await SMBImageLoader.shared.hasCachedLocalThumbnail(url: localURL, targetSize: targetSize)
             } else if let sourceID = item.sourceID, let share = item.smbShare, let path = item.smbPath {
-                return await SMBImageLoader.shared.hasCachedThumbnail(sourceID: sourceID, share: share, path: path, targetSize: targetSize)
+                return await SMBImageLoader.shared.hasCachedThumbnail(
+                    sourceID: sourceID,
+                    share: share,
+                    path: path,
+                    fileName: item.name,
+                    fileSize: item.size,
+                    modifiedDate: item.modifiedDate,
+                    targetSize: targetSize
+                )
             }
         } else if item.type == .video {
             if let localURL = item.localURL, localURL.isFileURL {
@@ -191,6 +199,9 @@ public struct TVThumbnailView: View {
                     sourceID: sourceID,
                     share: share,
                     path: path,
+                    fileName: item.name,
+                    fileSize: item.size,
+                    modifiedDate: item.modifiedDate,
                     targetSize: targetSize
                 )
             } else {
