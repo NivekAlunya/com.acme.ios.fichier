@@ -92,7 +92,11 @@ public struct TVThumbnailView: View {
 
         guard !Task.isCancelled else { return }
         isLoading = true
-        defer { isLoading = false }
+        ThumbnailPrefetchCoordinator.shared.beginVisibleLoad()
+        defer {
+            isLoading = false
+            ThumbnailPrefetchCoordinator.shared.endVisibleLoad()
+        }
 
         let loaded = await fetchThumbnailOnce()
 
