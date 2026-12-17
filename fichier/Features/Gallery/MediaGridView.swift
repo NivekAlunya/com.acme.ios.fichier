@@ -41,6 +41,7 @@ struct MediaGridView: View {
 
     init(
         manager: StorageLocationManager,
+        folder: MediaItem? = nil,
         viewerTransitionNamespace: Namespace.ID? = nil,
         onSelectFolder: ((MediaItem) -> Void)? = nil,
         onStartSlideshow: (([MediaItem]) -> Void)? = nil,
@@ -53,7 +54,7 @@ struct MediaGridView: View {
         // Note: SwiftUI view structs are transient and re-evaluated during parent updates.
         // While State(initialValue:) evaluates on every init, @State retains only the
         // original state object across renders and discards transient allocations.
-        _viewModel = State(initialValue: MediaGridViewModel(manager: manager))
+        _viewModel = State(initialValue: MediaGridViewModel(manager: manager, folder: folder))
     }
     
     // MARK: - Environment & Persistent Settings
@@ -273,15 +274,15 @@ struct MediaGridView: View {
         }
         .id(viewModel.thumbnailReloadToken)
         .overlay {
-            if viewModel.manager.pictures.isEmpty && viewModel.manager.currentFolders.isEmpty {
+            if viewModel.pictures.isEmpty && viewModel.folders.isEmpty {
                 MediaGridEmptyStateView(
-                    isLoading: viewModel.manager.isLoading,
-                    errorMessage: viewModel.manager.errorMessage,
+                    isLoading: viewModel.isActiveFolder && viewModel.manager.isLoading,
+                    errorMessage: viewModel.isActiveFolder ? viewModel.manager.errorMessage : nil,
                     searchText: viewModel.searchText,
-                    selectedFolderName: viewModel.manager.selectedFolder?.name,
-                    hasSelectedFolder: viewModel.manager.selectedFolder != nil,
+                    selectedFolderName: viewModel.folder?.name ?? viewModel.manager.selectedFolder?.name,
+                    hasSelectedFolder: (viewModel.folder ?? viewModel.manager.selectedFolder) != nil,
                     onRetry: {
-                        if let folder = viewModel.manager.selectedFolder {
+                        if let folder = viewModel.folder ?? viewModel.manager.selectedFolder {
                             Task { await viewModel.manager.selectAndLoadFolder(folder) }
                         }
                     }
@@ -483,7 +484,20 @@ struct MediaGridView: View {
             galleryToolbarContent(displayPictures: displayPictures, hasImages: hasImages)
         }
         .task {
+            viewModel.syncFromManagerIfActive()
             await viewModel.manager.refreshMediaCacheSize()
+        }
+        .onChange(of: viewModel.manager.isLoading) { _, _ in
+            viewModel.syncFromManagerIfActive()
+        }
+        .onChange(of: viewModel.manager.currentFolders) { _, _ in
+            viewModel.syncFromManagerIfActive()
+        }
+        .onChange(of: viewModel.manager.pictures) { _, _ in
+            viewModel.syncFromManagerIfActive()
+        }
+        .onChange(of: viewModel.manager.selectedFolder?.id) { _, _ in
+            viewModel.syncFromManagerIfActive()
         }
         .onDisappear {
             viewModel.batchTask?.cancel()
@@ -565,7 +579,6 @@ struct MediaGridView: View {
     ///
     /// - Parameter folder: The destination folder `MediaItem`.
     func navigateToFolder(_ folder: MediaItem) {
-        viewModel.manager.recordOpenedSubfolder(folder, inParentDirectoryID: viewModel.currentDirectoryID)
         if let onSelectFolder {
             onSelectFolder(folder)
         } else {

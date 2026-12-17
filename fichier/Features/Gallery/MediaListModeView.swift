@@ -92,7 +92,6 @@ struct MediaListModeView: View {
                                         .foregroundColor(.secondary)
                                 }
                             }
-                            .id(subfolder.id)
                             .contextMenu(isSelectionMode ? nil : ContextMenu {
                                 MediaFolderContextMenu(
                                     folder: subfolder,
@@ -157,29 +156,12 @@ struct MediaListModeView: View {
             .scrollDismissesKeyboard(.immediately)
             .scrollContentBackground(.hidden)
             #endif
-            .onChange(of: currentDirectoryID) { _, newDirectoryID in
-                if manager.lastOpenedSubfolderIDByParentID[newDirectoryID] == nil {
-                    proxy.scrollTo("topOfList", anchor: .top)
-                }
-            }
-            .onChange(of: folders) { _, _ in
-                restoreScrollToOpenedSubfolderIfNeeded(proxy: proxy)
-            }
-            .onAppear {
-                restoreScrollToOpenedSubfolderIfNeeded(proxy: proxy)
+            .onChange(of: currentDirectoryID) { _, _ in
+                proxy.scrollTo("topOfList", anchor: .top)
             }
             .refreshable {
                 await onRefresh()
             }
         }
-    }
-
-    private func restoreScrollToOpenedSubfolderIfNeeded(proxy: ScrollViewProxy) {
-        guard let targetID = manager.lastOpenedSubfolderIDByParentID[currentDirectoryID],
-              folders.contains(where: { $0.id == targetID }) else {
-            return
-        }
-        manager.consumeLastOpenedSubfolderID(for: currentDirectoryID)
-        proxy.scrollTo(targetID, anchor: .center)
     }
 }

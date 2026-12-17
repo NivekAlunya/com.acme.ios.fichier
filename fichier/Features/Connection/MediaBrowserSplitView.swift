@@ -78,6 +78,7 @@ public struct MediaBrowserSplitView: View {
                 Group {
                     if let rootFolder = navigation.rootFolder ?? storageManager.selectedFolder {
                         makeGridView(for: rootFolder)
+                            .id(rootFolder.id)
                     } else {
                         emptyFolderSelectionView
                             .navigationTitle(
@@ -96,9 +97,13 @@ public struct MediaBrowserSplitView: View {
                 }
             }
         }
-        .onChange(of: navigation.router.path) { _, _ in
+        .onChange(of: navigation.router.path) { oldPath, newPath in
             guard let targetFolder = navigation.activeFolder,
                   storageManager.selectedFolder?.id != targetFolder.id else {
+                return
+            }
+            if newPath.count < oldPath.count {
+                storageManager.activateFolderWithoutReload(targetFolder)
                 return
             }
             Task {
@@ -160,6 +165,7 @@ public struct MediaBrowserSplitView: View {
     private func makeGridView(for folder: MediaItem) -> some View {
         MediaGridView(
             manager: storageManager,
+            folder: folder,
             viewerTransitionNamespace: viewerTransitionNamespace,
             onSelectFolder: { subfolder in
                 navigation.pushFolder(subfolder)

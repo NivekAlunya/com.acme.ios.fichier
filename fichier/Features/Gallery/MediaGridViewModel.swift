@@ -17,8 +17,14 @@ final class MediaGridViewModel {
     // MARK: - Dependencies
 
     let manager: StorageLocationManager
+    let folder: MediaItem?
     private let favoritesManager: any FavoritesManagerProtocol
     private let playbackStore: VideoPlaybackStore
+
+    // MARK: - Bound Folder Contents
+
+    var folders: [MediaItem] = []
+    var pictures: [MediaItem] = []
 
     // MARK: - Search & Filter State
 
@@ -55,29 +61,56 @@ final class MediaGridViewModel {
 
     init(
         manager: StorageLocationManager,
+        folder: MediaItem? = nil,
         favoritesManager: any FavoritesManagerProtocol = FavoritesManager.shared,
         playbackStore: VideoPlaybackStore = .shared
     ) {
         self.manager = manager
+        self.folder = folder
         self.favoritesManager = favoritesManager
         self.playbackStore = playbackStore
+        if let folder,
+           manager.selectedFolder?.id == folder.id,
+           manager.loadedFolderID == folder.id,
+           !manager.isLoading {
+            self.folders = manager.currentFolders
+            self.pictures = manager.pictures
+        }
     }
 
     // MARK: - Directory Identification
 
     var currentDirectoryID: String {
-        manager.selectedFolder?.id ?? "root"
+        folder?.id ?? manager.selectedFolder?.id ?? "root"
+    }
+
+    var isActiveFolder: Bool {
+        guard let folder else { return true }
+        return manager.selectedFolder?.id == folder.id
+    }
+
+    func syncFromManagerIfActive() {
+        guard let folder else { return }
+        guard manager.selectedFolder?.id == folder.id,
+              manager.loadedFolderID == folder.id,
+              !manager.isLoading else {
+            return
+        }
+        folders = manager.currentFolders
+        pictures = manager.pictures
     }
 
     // MARK: - Filtered and Sorted Data Pipeline
 
     func filterAndSortData(sortOption: SortOption) -> (folders: [MediaItem], pictures: [MediaItem]) {
-        let listFolders = searchText.isEmpty ? manager.currentFolders : manager.currentFolders.filter {
+        let sourceFolders = folder == nil ? manager.currentFolders : folders
+        let sourcePictures = folder == nil ? manager.pictures : pictures
+        let listFolders = searchText.isEmpty ? sourceFolders : sourceFolders.filter {
             $0.name.localizedCaseInsensitiveContains(searchText)
         }
         let sortedFolders = sortItems(listFolders, by: sortOption)
 
-        var listPictures = searchText.isEmpty ? manager.pictures : manager.pictures.filter {
+        var listPictures = searchText.isEmpty ? sourcePictures : sourcePictures.filter {
             $0.name.localizedCaseInsensitiveContains(searchText)
         }
         switch favoriteFilter {

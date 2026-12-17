@@ -113,19 +113,8 @@ public final class StorageLocationManager {
     /// The currently selected SMB share (root of the displayed folder tree).
     public var selectedShare: MediaItem?
 
-    /// Tracks the last opened subfolder ID per parent directory ID so returning via Back scrolls to it.
-    public var lastOpenedSubfolderIDByParentID: [String: String] = [:]
-
-    /// Records which subfolder was opened from the given parent directory ID.
-    public func recordOpenedSubfolder(_ subfolder: MediaItem, inParentDirectoryID parentID: String) {
-        lastOpenedSubfolderIDByParentID[parentID] = subfolder.id
-    }
-
-    /// Returns and clears the recorded subfolder ID for `directoryID`, if any.
-    @discardableResult
-    public func consumeLastOpenedSubfolderID(for directoryID: String) -> String? {
-        lastOpenedSubfolderIDByParentID.removeValue(forKey: directoryID)
-    }
+    /// Identifier of the folder whose contents are currently stored in `currentFolders` and `pictures`.
+    public var loadedFolderID: String?
     
     /// Indicates whether a storage drive (SMB share, local/iCloud folder, or Photos library) is actively selected.
     public var hasSelectedDrive: Bool {
@@ -421,6 +410,7 @@ public final class StorageLocationManager {
             self.activeFolderID = nil
             self.currentFolders = []
             self.pictures = []
+            self.loadedFolderID = nil
             self.folderTree = discoveredShares
             self.connectionState = .connected
         } catch is CancellationError {
@@ -546,6 +536,7 @@ public final class StorageLocationManager {
         currentFolders = []
         selectedFolder = nil
         pictures = []
+        loadedFolderID = nil
         
         await localWorker.deactivateCurrentLocation()
         await worker.setActiveFolder(id: nil)
