@@ -162,11 +162,11 @@ struct StorageLocationSMBConnectionTests {
     }
 
     @Test("selectLocation reconnects saved SMB connection using stored Keychain password")
-    func selectLocationReconnectsSavedSMB() async {
+    func selectLocationReconnectsSavedSMB() async throws {
         let (defaults, suiteName, _, store) = makeIsolatedPersistence()
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let saved = await store.saveValidatedConnection(
+        let saved = try await store.saveValidatedConnection(
             host: "192.168.1.90",
             user: "kevin",
             pass: "keychain-pass",

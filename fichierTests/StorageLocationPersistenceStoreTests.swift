@@ -36,9 +36,9 @@ final class StorageLocationPersistenceStoreTests: XCTestCase {
         XCTAssertTrue(connections.isEmpty)
     }
     
-    func testSaveAndRetrieveSMBConnection() async {
+    func testSaveAndRetrieveSMBConnection() async throws {
         let initialConnections: [SavedSMBConnection] = []
-        let updated = await store.saveValidatedConnection(
+        let updated = try await store.saveValidatedConnection(
             host: "192.168.1.100",
             user: "kevin",
             pass: "secret123",

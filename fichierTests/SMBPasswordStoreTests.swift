@@ -13,12 +13,12 @@ import FichierKit
 struct SMBPasswordStoreTests {
 
     @Test("Save, load, and delete password")
-    func saveLoadAndDeletePassword() async {
+    func saveLoadAndDeletePassword() async throws {
         let store = SMBPasswordStore(service: "com.acme.ios.fichier.tests.\(UUID().uuidString)")
         let account = "test-user@test-host"
         let password = "test-password-123"
 
-        await store.savePassword(password, for: account)
+        try await store.savePassword(password, for: account)
         let loaded = await store.loadPassword(for: account)
         #expect(loaded == password)
 
@@ -28,12 +28,12 @@ struct SMBPasswordStoreTests {
     }
 
     @Test("Saving existing account updates password")
-    func savingExistingAccountUpdatesPassword() async {
+    func savingExistingAccountUpdatesPassword() async throws {
         let store = SMBPasswordStore(service: "com.acme.ios.fichier.tests.\(UUID().uuidString)")
         let account = "update-user-\(UUID().uuidString)@host.local"
 
-        await store.savePassword("initial-password", for: account)
-        await store.savePassword("updated-password", for: account)
+        try await store.savePassword("initial-password", for: account)
+        try await store.savePassword("updated-password", for: account)
 
         let loadedPassword = await store.loadPassword(for: account)
         #expect(loadedPassword == "updated-password")
@@ -42,16 +42,16 @@ struct SMBPasswordStoreTests {
     }
 
     @Test("Concurrent access across multiple tasks")
-    func concurrentAccessAcrossMultipleTasks() async {
+    func concurrentAccessAcrossMultipleTasks() async throws {
         let store = SMBPasswordStore(service: "com.acme.ios.fichier.tests.\(UUID().uuidString)")
 
-        await withTaskGroup(of: Void.self) { group in
+        try await withThrowingTaskGroup(of: Void.self) { group in
             for index in 0..<25 {
                 group.addTask {
                     let account = "concurrent-user-\(index)@host.local"
                     let password = "pass-\(index)"
 
-                    await store.savePassword(password, for: account)
+                    try await store.savePassword(password, for: account)
                     let loaded = await store.loadPassword(for: account)
                     #expect(loaded == password)
                     await store.deletePassword(for: account)
@@ -59,6 +59,7 @@ struct SMBPasswordStoreTests {
                     #expect(afterDelete == nil)
                 }
             }
+            try await group.waitForAll()
         }
     }
 }
