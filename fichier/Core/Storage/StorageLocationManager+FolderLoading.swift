@@ -33,6 +33,22 @@ extension StorageLocationManager {
         }
     }
 
+    /// Updates `selectedFolder` and `activeFolderID` when popping back in `NavigationStack`
+    /// without clearing or re-scanning, since the parent `MediaGridViewModel` retains its items.
+    public func activateFolderWithoutReload(_ folder: MediaItem) {
+        if let locID = currentLocation?.id, !locID.isEmpty {
+            lastSelectedFolderPerLocation[locID] = folder
+        }
+        updateSelectedShareIfNeeded(for: folder)
+        folderGeneration &+= 1
+        loadFolderTask?.cancel()
+        loadFolderTask = nil
+        selectedFolder = folder
+        activeFolderID = folder.id
+        isLoading = false
+        errorMessage = nil
+    }
+
     /// Selects a folder item and asynchronously enumerates its child subfolders and media files.
     ///
     /// ### Concurrency and Invalidation Strategy
@@ -64,12 +80,14 @@ extension StorageLocationManager {
         activeFolderID = folder.id
         isLoading = true
         errorMessage = nil
+        cancelBackgroundThumbnailPrefetch()
 
         // 3. Immediately clear out previous items when navigating to a new folder
         // so thumbnail views unmount and cancel their ongoing thumbnail tasks in SwiftUI.
         if clearExistingItems {
             pictures = []
             currentFolders = []
+            loadedFolderID = nil
         }
 
         // 4. Notify worker actor of active folder change to immediately invalidate pending thumbnails
@@ -117,8 +135,10 @@ extension StorageLocationManager {
 
             currentFolders = subfolders
             pictures = foundPictures
+            loadedFolderID = targetID
             folderTree = updateTreeNodes(in: folderTree, targetID: targetID, children: subfolders)
             isLoading = false
+            scheduleBackgroundThumbnailPrefetch()
             logi("Folder '\(folder.shareName)' path '\(folder.path)': \(subfolders.count) subfolders, \(foundPictures.count) items")
         } catch is CancellationError {
             // Clean up loading flag only if this folder was not superseded by a newer selection

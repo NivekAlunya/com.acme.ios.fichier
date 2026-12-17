@@ -15,4 +15,5 @@ public enum TVVideoPlayerButtonKind: Hashable, Sendable {
     case tracks
     case speed
     case pip
+    case favorite
 }

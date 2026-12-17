@@ -110,12 +110,7 @@ final class MediaCacheManagerTests: XCTestCase {
             isDirectory: false
         )
         
-        let (diskKey, _, _) = manager.thumbnailKeys(
-            for: item.shareName,
-            path: item.path,
-            dimension: MediaCacheManager.standardThumbnailDimension,
-            connectionID: item.connectionID
-        )
+        let diskKey = manager.thumbnailKey(for: item)
         
         let sampleImage = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10)).image { ctx in
             ctx.fill(CGRect(x: 0, y: 0, width: 10, height: 10))

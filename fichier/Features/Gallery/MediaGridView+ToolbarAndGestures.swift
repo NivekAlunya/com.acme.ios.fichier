@@ -115,19 +115,6 @@ extension MediaGridView {
     @ViewBuilder
     private func navigationToolbarButtons(displayPictures: [MediaItem]) -> some View {
         HStack(spacing: 8) {
-            Button {
-                if let parent = viewModel.manager.parentFolder {
-                    navigateToFolder(parent)
-                }
-            } label: {
-                Image(systemName: "arrow.up.folder")
-                    .fontWeight(.semibold)
-                    .foregroundColor(viewModel.manager.parentFolder != nil ? theme.accent : .secondary.opacity(0.35))
-            }
-            .tint(theme.accent)
-            .disabled(viewModel.manager.parentFolder == nil)
-            .accessibilityLabel(parentFolderAccessibilityLabel)
-
             if viewModel.manager.canManageCurrentFolder {
                 Button {
                     viewModel.newFolderName = ""

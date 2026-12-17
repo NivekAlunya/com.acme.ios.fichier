@@ -17,4 +17,5 @@ public enum TVVideoOverlayFocusTarget: Hashable, Sendable {
     case tracks
     case speed
     case pip
+    case favorite
 }

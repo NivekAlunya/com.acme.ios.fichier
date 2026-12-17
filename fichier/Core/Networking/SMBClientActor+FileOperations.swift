@@ -123,7 +123,10 @@ extension SMBClientActor {
             metadataCache.removeObject(forKey: move.item.id as NSString)
         }
 
-        await MediaCacheManager.shared.invalidateThumbnailCache(for: items)
+        let pathOnlyItems = items.filter { $0.size <= 0 || $0.modifiedDate == nil }
+        if !pathOnlyItems.isEmpty {
+            await MediaCacheManager.shared.invalidateThumbnailCache(for: pathOnlyItems)
+        }
     }
 
     /// Renames a file or directory within its parent directory on an SMB share.

@@ -10,6 +10,10 @@ import FichierKit
 public struct TVThemeSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(FichierThemeStore.self) private var themeStore
+    #if DEBUG
+    @State private var isClearingCache = false
+    @State private var didClearCache = false
+    #endif
 
     public init() {}
 
@@ -39,6 +43,27 @@ public struct TVThemeSettingsView: View {
                         }
                     }
                 }
+
+                #if DEBUG
+                Section {
+                    Button(role: .destructive) {
+                        clearAllThumbnailCaches()
+                    } label: {
+                        HStack(spacing: 14) {
+                            Label(
+                                String(localized: .Strings.settingsButtonClearCache),
+                                systemImage: didClearCache ? "checkmark.circle.fill" : "trash"
+                            )
+                            Spacer()
+                            if isClearingCache {
+                                ProgressView()
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                    .disabled(isClearingCache)
+                }
+                #endif
             }
             .navigationTitle(.Strings.settingsSectionAppearance)
             .fichierAtmosphericBackground()
@@ -61,4 +86,21 @@ public struct TVThemeSettingsView: View {
             return .Strings.themeSkinMatrix
         }
     }
+
+    #if DEBUG
+    private func clearAllThumbnailCaches() {
+        guard !isClearingCache else { return }
+        isClearingCache = true
+        didClearCache = false
+        Task {
+            await MediaCacheManager.shared.clearAllCacheAsync()
+            await SMBImageLoader.shared.clearCache()
+            await SMBVideoThumbnailLoader.shared.clearCache()
+            await PhotoThumbnailLoader.shared.clearCache()
+            MediaDetailStore.shared.clearCache()
+            isClearingCache = false
+            didClearCache = true
+        }
+    }
+    #endif
 }

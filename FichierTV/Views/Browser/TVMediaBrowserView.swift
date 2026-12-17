@@ -231,12 +231,6 @@ public struct TVMediaBrowserView: View {
             .padding(.top, 20)
             .padding(.bottom, 48)
         }
-        .onScrollPhaseChange { _, newPhase in
-            ThumbnailPrefetchCoordinator.shared.setScrolling(newPhase != .idle, sourceID: scrollSourceID)
-        }
-        .onDisappear {
-            ThumbnailPrefetchCoordinator.shared.setScrolling(false, sourceID: scrollSourceID)
-        }
     }
 
     @ViewBuilder
@@ -264,12 +258,6 @@ public struct TVMediaBrowserView: View {
             }
             .padding(.horizontal, 60)
             .padding(.vertical, 20)
-        }
-        .onScrollPhaseChange { _, newPhase in
-            ThumbnailPrefetchCoordinator.shared.setScrolling(newPhase != .idle, sourceID: scrollSourceID)
-        }
-        .onDisappear {
-            ThumbnailPrefetchCoordinator.shared.setScrolling(false, sourceID: scrollSourceID)
         }
     }
 
@@ -443,6 +431,10 @@ public struct TVMediaBrowserView: View {
             }
             .tint(theme.tertiaryAccent)
             .foregroundStyle(theme.tertiaryAccent)
+
+            #if DEBUG
+            debugCacheMenuSection(viewModel: viewModel)
+            #endif
         } label: {
             Label(
                 String(localized: .Strings.tvBrowserMenuOptions),
@@ -454,6 +446,26 @@ public struct TVMediaBrowserView: View {
         .accessibilityLabel(Text(.Strings.tvBrowserMenuOptions))
         .accessibilityIdentifier("browser_options_menu")
     }
+
+    #if DEBUG
+    @ViewBuilder
+    private func debugCacheMenuSection(viewModel: TVBrowserViewModel) -> some View {
+        Section {
+            Button(role: .destructive) {
+                Task {
+                    await MediaCacheManager.shared.clearAllCacheAsync()
+                    await SMBImageLoader.shared.clearCache()
+                    await SMBVideoThumbnailLoader.shared.clearCache()
+                    await PhotoThumbnailLoader.shared.clearCache()
+                    MediaDetailStore.shared.clearCache()
+                    await viewModel.refreshCurrentFolder()
+                }
+            } label: {
+                Label(String(localized: .Strings.galleryButtonClearCache), systemImage: "trash")
+            }
+        }
+    }
+    #endif
 
     private var orderedSortKeys: [MediaSortKey] {
         [MediaSortKey.name, .date, .size, .type, .kind, .resolution, .duration].filter { source.supportedSortKeys.contains($0) }

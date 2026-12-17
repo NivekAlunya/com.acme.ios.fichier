@@ -249,14 +249,11 @@ public actor LocalStorageActor {
         guard let url = item.localURL else { return nil }
         
         // Check persistent disk cache before invoking heavy image/video decoding
-        let subPath = MediaCacheManager.thumbnailCacheSubPath(for: item.path, isVideo: item.isVideo)
-        let (diskKey, fallbackKey, legacyKey) = MediaCacheManager.shared.thumbnailKeys(
-            for: item.shareName,
-            path: subPath,
-            dimension: maxDimension,
-            connectionID: item.connectionID
+        let diskKey = MediaCacheManager.shared.thumbnailKey(
+            for: item,
+            dimension: maxDimension
         )
-        if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(for: diskKey, fallbackKey: fallbackKey, legacyKey: legacyKey) {
+        if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(for: diskKey) {
             return diskCached
         }
         

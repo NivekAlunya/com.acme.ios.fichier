@@ -85,11 +85,9 @@ struct ThumbnailCachingAndCancellationTests {
             Task { await MediaCacheManager.shared.invalidateThumbnailCache(for: [targetItem]) }
         }
 
-        let (diskKey, _, _) = MediaCacheManager.shared.thumbnailKeys(
-            for: targetItem.shareName,
-            path: targetItem.path,
-            dimension: 260,
-            connectionID: targetItem.connectionID
+        let diskKey = MediaCacheManager.shared.thumbnailKey(
+            for: targetItem,
+            dimension: 260
         )
         #expect(!MediaCacheManager.shared.hasThumbnail(for: diskKey))
 
@@ -168,11 +166,9 @@ struct ThumbnailCachingAndCancellationTests {
         let result = await thumbTask.value
         #expect(result == nil)
 
-        let (diskKey, _, _) = MediaCacheManager.shared.thumbnailKeys(
-            for: targetItem.shareName,
-            path: targetItem.path,
-            dimension: 260,
-            connectionID: targetItem.connectionID
+        let diskKey = MediaCacheManager.shared.thumbnailKey(
+            for: targetItem,
+            dimension: 260
         )
         #expect(!MediaCacheManager.shared.hasThumbnail(for: diskKey))
     }

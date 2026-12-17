@@ -54,10 +54,6 @@ public struct VideoPlayerTopBarView: View {
                     HStack(spacing: 8) {
                         closeButton
                         
-                        #if DEBUG
-                        debugEngineBadge
-                        #endif
-                        
                         Spacer()
                         
                         volumeBar
@@ -69,14 +65,8 @@ public struct VideoPlayerTopBarView: View {
                 .padding(.top, 2)
             } else {
                 HStack(spacing: 12) {
-                    HStack(spacing: 8) {
-                        closeButton
-                        
-                        #if DEBUG
-                        debugEngineBadge
-                        #endif
-                    }
-                    .padding(.leading, 16)
+                    closeButton
+                        .padding(.leading, 16)
                     
                     Spacer(minLength: 8)
                     
@@ -113,28 +103,6 @@ public struct VideoPlayerTopBarView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(.Strings.commonClose))
     }
-    
-    #if DEBUG
-    /// Debug-only pill badge indicating whether playback is using `AVPlayer` (Native) or `VLCKit` (VLC).
-    private var debugEngineBadge: some View {
-        let isVLC = controller.engineKind == .extended
-        return Text(isVLC ? "VLC" : "NATIVE")
-            .font(.system(size: 10, weight: .heavy, design: .monospaced))
-            .foregroundStyle(theme.onAccentDark)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(
-                Capsule()
-                    .fill((isVLC ? theme.playerTertiaryAccent : theme.playerSecondaryAccent).opacity(0.85))
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(Color.white.opacity(0.25), lineWidth: 0.5)
-                    )
-            )
-            .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
-            .accessibilityIdentifier("video_player_debug_engine_badge")
-    }
-    #endif
     
     /// Compact volume slider bar bound to controller volume and mute state.
     private var volumeBar: some View {

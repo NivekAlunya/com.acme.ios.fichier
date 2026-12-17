@@ -112,6 +112,9 @@ public final class StorageLocationManager {
     
     /// The currently selected SMB share (root of the displayed folder tree).
     public var selectedShare: MediaItem?
+
+    /// Identifier of the folder whose contents are currently stored in `currentFolders` and `pictures`.
+    public var loadedFolderID: String?
     
     /// Indicates whether a storage drive (SMB share, local/iCloud folder, or Photos library) is actively selected.
     public var hasSelectedDrive: Bool {
@@ -183,6 +186,9 @@ public final class StorageLocationManager {
     
     /// Concurrency limiter preventing socket saturation during parallel video keyframe extraction.
     let videoThumbnailLimiter = SMBVideoThumbnailLimiter(maxConcurrent: 2)
+
+    /// Background task pre-generating thumbnails for offscreen items once visible loads finish.
+    var backgroundThumbnailTask: Task<Void, Never>?
     
     #if !os(tvOS)
     /// Concurrency limiter preventing socket saturation during parallel PDF document thumbnail extraction.
@@ -404,6 +410,7 @@ public final class StorageLocationManager {
             self.activeFolderID = nil
             self.currentFolders = []
             self.pictures = []
+            self.loadedFolderID = nil
             self.folderTree = discoveredShares
             self.connectionState = .connected
         } catch is CancellationError {
@@ -529,6 +536,7 @@ public final class StorageLocationManager {
         currentFolders = []
         selectedFolder = nil
         pictures = []
+        loadedFolderID = nil
         
         await localWorker.deactivateCurrentLocation()
         await worker.setActiveFolder(id: nil)

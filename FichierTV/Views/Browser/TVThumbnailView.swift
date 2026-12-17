@@ -31,9 +31,16 @@ public struct TVThumbnailView: View {
             }
         }
         .clipped()
-        .task(id: item.id) {
+        .task(id: taskIdentity) {
             await loadThumbnail()
         }
+    }
+
+    private var taskIdentity: String {
+        if item.type == .folder {
+            return "\(item.id)|\(FolderIconRevisionStore.shared.revision)"
+        }
+        return item.id
     }
 
     @ViewBuilder
@@ -64,21 +71,33 @@ public struct TVThumbnailView: View {
     }
 
     private func loadThumbnail() async {
-        thumbnailImage = nil
-        isLoading = true
-        defer { isLoading = false }
-
         if item.type == .folder {
             let icon = await item.linkedFolderIcon()
-            if !Task.isCancelled { thumbnailImage = icon }
+            if let icon, !Task.isCancelled {
+                thumbnailImage = icon
+            }
             return
         }
 
+        thumbnailImage = nil
+
         let isCached = await isPrecached(item: item)
-        if !isCached {
-            await ThumbnailPrefetchCoordinator.shared.waitUntilScrollIdle()
-            guard !Task.isCancelled else { return }
+        if isCached {
+            if let cachedImage = await fetchThumbnailOnce(), !Task.isCancelled {
+                thumbnailImage = cachedImage
+                item.linkThumbnailAsFolderIconIfMissing(cachedImage)
+                return
+            }
         }
+
+        guard !Task.isCancelled else { return }
+        isLoading = true
+        ThumbnailPrefetchCoordinator.shared.beginVisibleLoad()
+        defer {
+            isLoading = false
+            ThumbnailPrefetchCoordinator.shared.endVisibleLoad()
+        }
+
         let loaded = await fetchThumbnailOnce()
 
         if let loaded {
@@ -100,8 +119,6 @@ public struct TVThumbnailView: View {
     private func retryVideoThumbnail() async {
         try? await Task.sleep(for: .milliseconds(1500))
         guard !Task.isCancelled else { return }
-        await ThumbnailPrefetchCoordinator.shared.waitUntilScrollIdle()
-        guard !Task.isCancelled else { return }
         let retried = await fetchThumbnailOnce()
         if let retried, !Task.isCancelled {
             thumbnailImage = retried
@@ -114,13 +131,29 @@ public struct TVThumbnailView: View {
             if let localURL = item.localURL, localURL.isFileURL {
                 return await SMBImageLoader.shared.hasCachedLocalThumbnail(url: localURL, targetSize: targetSize)
             } else if let sourceID = item.sourceID, let share = item.smbShare, let path = item.smbPath {
-                return await SMBImageLoader.shared.hasCachedThumbnail(sourceID: sourceID, share: share, path: path, targetSize: targetSize)
+                return await SMBImageLoader.shared.hasCachedThumbnail(
+                    sourceID: sourceID,
+                    share: share,
+                    path: path,
+                    fileName: item.name,
+                    fileSize: item.size,
+                    modifiedDate: item.modifiedDate,
+                    targetSize: targetSize
+                )
             }
         } else if item.type == .video {
             if let localURL = item.localURL, localURL.isFileURL {
                 return await SMBVideoThumbnailLoader.shared.hasCachedLocalThumbnail(url: localURL, targetSize: targetSize)
             } else if let sourceID = item.sourceID, let share = item.smbShare, let path = item.smbPath {
-                return await SMBVideoThumbnailLoader.shared.hasCachedThumbnail(sourceID: sourceID, share: share, path: path, targetSize: targetSize)
+                return await SMBVideoThumbnailLoader.shared.hasCachedThumbnail(
+                    sourceID: sourceID,
+                    share: share,
+                    path: path,
+                    fileName: item.name,
+                    fileSize: item.size,
+                    modifiedDate: item.modifiedDate,
+                    targetSize: targetSize
+                )
             }
         }
         return false
@@ -146,6 +179,7 @@ public struct TVThumbnailView: View {
                     path: path,
                     fileName: item.name,
                     fileSize: item.size,
+                    modifiedDate: item.modifiedDate,
                     targetSize: targetSize,
                     itemID: item.id
                 )
@@ -165,6 +199,9 @@ public struct TVThumbnailView: View {
                     sourceID: sourceID,
                     share: share,
                     path: path,
+                    fileName: item.name,
+                    fileSize: item.size,
+                    modifiedDate: item.modifiedDate,
                     targetSize: targetSize
                 )
             } else {

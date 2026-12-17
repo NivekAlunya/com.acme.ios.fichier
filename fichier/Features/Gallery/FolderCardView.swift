@@ -6,11 +6,24 @@
 import SwiftUI
 import FichierKit
 
-/// Padded folder card matching `MediaThumbnailCell` and tvOS `TVMediaGridItemView`.
+/// Portrait edge-to-edge folder card matching `MediaThumbnailCell` and tvOS `TVMediaGridItemView`.
 ///
-/// Renders a 4:3 inner thumbnail (linked folder icon or `FichierTheme.accent` placeholder)
-/// with a bottom-leading `FOLDER` badge and the folder name below the thumbnail.
+/// Renders a 3:4 portrait thumbnail (linked folder icon or `FichierTheme.accent` placeholder) with
+/// top/bottom gradient scrims, top title & favorite indicator, bottom-leading `FOLDER` format capsule,
+/// and bottom-trailing navigation chevron.
 struct FolderCardView: View {
+    private static let topScrim = LinearGradient(
+        colors: [Color.black.opacity(0.55), Color.clear],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
+    private static let bottomScrim = LinearGradient(
+        colors: [Color.clear, Color.black.opacity(0.60)],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
     /// Folder to render.
     let folder: MediaItem
 
@@ -20,35 +33,30 @@ struct FolderCardView: View {
     /// Linked thumbnail, if one exists.
     @State private var thumbnail: UIImage?
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.fichierTheme) private var theme
 
-    private var cardBackground: Color {
-        colorScheme == .dark ? Color.white.opacity(0.08) : Color(white: 0.96)
-    }
-
-    private var cardPadding: CGFloat {
-        gridSize == .large ? 8 : 6
+    private var isFavorite: Bool {
+        FavoritesManager.shared.isFavorite(folder)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: gridSize == .large ? 6 : 5) {
-            thumbnailView
-                .aspectRatio(4.0 / 3.0, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-
-            footerBar
-        }
-        .padding(cardPadding)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 12))
-        .task(id: folder.id) {
-            await loadThumbnail()
-        }
+        thumbnailView
+            .aspectRatio(3.0 / 4.0, contentMode: .fit)
+            .overlay(alignment: .top) {
+                topStatusOverlay
+            }
+            .overlay(alignment: .bottom) {
+                bottomOverlay
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .task(id: folder.id) {
+                await loadThumbnail()
+            }
     }
 
     private func loadThumbnail() async {
@@ -81,18 +89,59 @@ struct FolderCardView: View {
         }
     }
 
-    private var footerBar: some View {
-        HStack(spacing: 6) {
+    @ViewBuilder
+    private var topStatusOverlay: some View {
+        HStack(alignment: .top, spacing: 6) {
             Text(folder.name)
                 .font(gridSize.titleFont)
-                .foregroundStyle(.primary)
-                .lineLimit(1)
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
                 .truncationMode(.middle)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if isFavorite {
+                Image(systemName: "heart.fill")
+                    .font(gridSize.iconFont)
+                    .foregroundColor(.red)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 5)
+                    .background(Color.black.opacity(0.45), in: Capsule())
+            }
         }
-        .padding(.horizontal, 2)
+        .padding(.horizontal, gridSize == .large ? 8 : 6)
+        .padding(.top, gridSize == .large ? 8 : 6)
+        .padding(.bottom, 16)
+        .background(Self.topScrim)
+    }
+
+    @ViewBuilder
+    private var bottomOverlay: some View {
+        let info = MediaItemFormatStyle.formatInfo(for: folder)
+        HStack(alignment: .bottom, spacing: 6) {
+            HStack(spacing: gridSize == .large ? 3.5 : 2.5) {
+                Image(systemName: info.pictogramName)
+                    .font(gridSize.iconFont)
+
+                Text(info.label)
+                    .font(gridSize.capsuleFont)
+                    .lineLimit(1)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundColor(.white)
+            .padding(.horizontal, gridSize == .large ? 4.5 : 3.5)
+            .padding(.vertical, gridSize == .large ? 2 : 1.5)
+            .background(theme.carbon.opacity(0.88), in: RoundedRectangle(cornerRadius: 6))
+
+            Spacer(minLength: 4)
+
+            Image(systemName: "chevron.right")
+                .font(gridSize.detailFont)
+                .foregroundStyle(.white.opacity(0.92))
+        }
+        .padding(.horizontal, gridSize == .large ? 8 : 6)
+        .padding(.bottom, gridSize == .large ? 8 : 6)
+        .padding(.top, 16)
+        .background(Self.bottomScrim)
     }
 }

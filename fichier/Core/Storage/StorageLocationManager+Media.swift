@@ -10,6 +10,7 @@ import AVFoundation
 import PDFKit
 #endif
 import OSLog
+import Wappn
 import FichierKit
 
 /// Thumbnail, streaming, document and cache-maintenance capabilities of `StorageLocationManager`.
@@ -96,19 +97,12 @@ extension StorageLocationManager {
         for item: MediaItem,
         maxDimension: CGFloat
     ) async -> (image: UIImage?, diskKey: String) {
-        let subPath = MediaCacheManager.thumbnailCacheSubPath(for: item.path, isVideo: item.isVideo)
         let diskDimension = item.isVideo ? MediaCacheManager.standardThumbnailDimension : maxDimension
-        let (diskKey, fallbackKey, legacyKey) = MediaCacheManager.shared.thumbnailKeys(
-            for: item.shareName,
-            path: subPath,
-            dimension: diskDimension,
-            connectionID: item.connectionID
+        let diskKey = MediaCacheManager.shared.thumbnailKey(
+            for: item,
+            dimension: diskDimension
         )
-        if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(
-            for: diskKey,
-            fallbackKey: fallbackKey,
-            legacyKey: legacyKey
-        ) {
+        if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(for: diskKey) {
             worker.cacheThumbnail(diskCached, forKey: "\(item.id)_thumb" as NSString)
             return (diskCached, diskKey)
         }
@@ -308,18 +302,16 @@ extension StorageLocationManager {
         if Task.isCancelled { return nil }
 
         let memoryCacheKey = "\(item.id)_thumb" as NSString
-        let (diskKey, fallbackKey, legacyKey) = MediaCacheManager.shared.thumbnailKeys(
-            for: item.shareName,
-            path: item.path,
-            dimension: maxDimension,
-            connectionID: item.connectionID
+        let diskKey = MediaCacheManager.shared.thumbnailKey(
+            for: item,
+            dimension: maxDimension
         )
 
         if let cached = await cachedOrLocalPDFThumbnail(
             for: item,
             maxDimension: maxDimension,
             memoryCacheKey: memoryCacheKey,
-            diskKeys: (diskKey, fallbackKey, legacyKey)
+            diskKey: diskKey
         ) {
             return cached
         }
@@ -346,7 +338,7 @@ extension StorageLocationManager {
                 for: item,
                 expectedFolderID: expectedFolderID,
                 maxDimension: maxDimension,
-                diskKeys: (diskKey, fallbackKey, legacyKey)
+                diskKey: diskKey
             ) {
                 worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
                 await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
@@ -360,13 +352,9 @@ extension StorageLocationManager {
         for item: MediaItem,
         maxDimension: CGFloat,
         memoryCacheKey: NSString,
-        diskKeys: (diskKey: String, fallbackKey: String?, legacyKey: String?)
+        diskKey: String
     ) async -> UIImage? {
-        if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(
-            for: diskKeys.diskKey,
-            fallbackKey: diskKeys.fallbackKey,
-            legacyKey: diskKeys.legacyKey
-        ) {
+        if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(for: diskKey) {
             worker.cacheThumbnail(diskCached, forKey: memoryCacheKey)
             return diskCached
         }
@@ -375,7 +363,7 @@ extension StorageLocationManager {
             let localURL = MediaCacheManager.shared.localDocumentURL(for: item)
             if let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: localURL, maxDimension: maxDimension) {
                 worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
-                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKeys.diskKey)
+                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
                 return thumb
             }
         }
@@ -386,18 +374,14 @@ extension StorageLocationManager {
         for item: MediaItem,
         expectedFolderID: String?,
         maxDimension: CGFloat,
-        diskKeys: (diskKey: String, fallbackKey: String?, legacyKey: String?)
+        diskKey: String
     ) async -> UIImage? {
         try? await pdfThumbnailLimiter.withPermit { () -> UIImage? in
             guard !Task.isCancelled else { return nil }
             if let expectedFolderID, await self.activeFolderID != expectedFolderID {
                 return nil
             }
-            if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(
-                for: diskKeys.diskKey,
-                fallbackKey: diskKeys.fallbackKey,
-                legacyKey: diskKeys.legacyKey
-            ) {
+            if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(for: diskKey) {
                 return diskCached
             }
             do {
@@ -433,11 +417,9 @@ extension StorageLocationManager {
     ///   - document: The parsed `PDFDocument` currently displayed in the reader.
     public func upgradePDFThumbnail(for item: MediaItem, from document: PDFDocument) async {
         let maxDimension = MediaCacheManager.standardThumbnailDimension
-        let (diskKey, _, _) = MediaCacheManager.shared.thumbnailKeys(
-            for: item.shareName,
-            path: item.path,
-            dimension: maxDimension,
-            connectionID: item.connectionID
+        let diskKey = MediaCacheManager.shared.thumbnailKey(
+            for: item,
+            dimension: maxDimension
         )
         let memoryCacheKey = "\(item.id)_thumb" as NSString
         
@@ -567,8 +549,82 @@ extension StorageLocationManager {
         mediaCacheSize = await MediaCacheManager.shared.formattedCacheSize()
     }
     
+    /// Cancels any active background thumbnail pre-generation task.
+    public func cancelBackgroundThumbnailPrefetch() {
+        backgroundThumbnailTask?.cancel()
+        backgroundThumbnailTask = nil
+    }
+
+    /// Schedules low-priority background thumbnail generation for offscreen items in the active folder
+    /// once scrolling is idle and all visible thumbnail loads have completed.
+    public func scheduleBackgroundThumbnailPrefetch() {
+        cancelBackgroundThumbnailPrefetch()
+        let items = pictures.filter { !$0.isDirectory && !$0.isPDF }
+        guard !items.isEmpty, let expectedFolderID = activeFolderID else { return }
+
+        backgroundThumbnailTask = Task(priority: .background) { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard let self, !Task.isCancelled else { return }
+
+            #if DEBUG
+            var processedCount = 0
+            var skippedCount = 0
+            logi("[BGThumb] started total=\(items.count)")
+            #endif
+
+            for item in items {
+                guard !Task.isCancelled, self.activeFolderID == expectedFolderID else {
+                    #if DEBUG
+                    logi("[BGThumb] cancelled processed=\(processedCount) skipped=\(skippedCount)")
+                    #endif
+                    return
+                }
+
+                let diskKey = MediaCacheManager.shared.thumbnailKey(for: item)
+                if self.memoryCachedThumbnail(for: item, maxDimension: MediaCacheManager.standardThumbnailDimension) != nil
+                    || MediaCacheManager.shared.hasThumbnail(for: diskKey) {
+                    #if DEBUG
+                    skippedCount += 1
+                    #endif
+                    continue
+                }
+
+                await ThumbnailPrefetchCoordinator.shared.waitUntilIdleForBackground()
+                guard !Task.isCancelled, self.activeFolderID == expectedFolderID else {
+                    #if DEBUG
+                    logi("[BGThumb] cancelled processed=\(processedCount) skipped=\(skippedCount)")
+                    #endif
+                    return
+                }
+
+                if self.memoryCachedThumbnail(for: item, maxDimension: MediaCacheManager.standardThumbnailDimension) != nil
+                    || MediaCacheManager.shared.hasThumbnail(for: diskKey) {
+                    #if DEBUG
+                    skippedCount += 1
+                    #endif
+                    continue
+                }
+
+                #if DEBUG
+                logi("[BGThumb] generating #\(processedCount + 1) (skipped=\(skippedCount)/\(items.count))")
+                #endif
+                let thumb = await self.downloadThumbnail(for: item, maxDimension: MediaCacheManager.standardThumbnailDimension)
+                #if DEBUG
+                processedCount += 1
+                logi("[BGThumb] generated #\(processedCount) success=\(thumb != nil) (skipped=\(skippedCount)/\(items.count))")
+                #endif
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+
+            #if DEBUG
+            logi("[BGThumb] finished processed=\(processedCount) skipped=\(skippedCount) total=\(items.count)")
+            #endif
+        }
+    }
+
     /// Purges all cached thumbnails and downloads from both RAM and disk caches.
     public func clearMediaCache() {
+        cancelBackgroundThumbnailPrefetch()
         Task {
             await MediaCacheManager.shared.clearAllCacheAsync()
             await worker.clearMemoryCache()
@@ -579,6 +635,7 @@ extension StorageLocationManager {
     /// Clears both memory and persistent disk thumbnail caches for all items in the currently loaded folder.
     @MainActor
     public func invalidateCurrentFolderThumbnails() async {
+        cancelBackgroundThumbnailPrefetch()
         let items = pictures
         guard !items.isEmpty else { return }
         

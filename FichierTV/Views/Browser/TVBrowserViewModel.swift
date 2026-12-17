@@ -75,6 +75,7 @@ public final class TVBrowserViewModel {
     private let pageSize: Int = 40
     private var prefetchTask: Task<Void, Never>?
     private var backgroundPageTask: Task<Void, Never>?
+    private var backgroundThumbnailTask: Task<Void, Never>?
 
     public var firstItemID: String? {
         items.first?.id
@@ -122,6 +123,7 @@ public final class TVBrowserViewModel {
     isolated deinit {
         prefetchTask?.cancel()
         backgroundPageTask?.cancel()
+        backgroundThumbnailTask?.cancel()
     }
 
     /// Fetches the initial page of items, loading persisted sort and layout preferences first.
@@ -157,6 +159,7 @@ public final class TVBrowserViewModel {
             self.canLoadMore = fetched.count >= pageSize
             prefetchMetadataForSorting()
             startBackgroundPaginationIfNeeded(generation: activeGeneration, immediate: hasActiveFilters)
+            scheduleBackgroundThumbnailPrefetch(generation: activeGeneration)
         } catch is CancellationError {
             return
         } catch {
@@ -381,6 +384,8 @@ public final class TVBrowserViewModel {
         prefetchTask?.cancel()
         backgroundPageTask?.cancel()
         backgroundPageTask = nil
+        backgroundThumbnailTask?.cancel()
+        backgroundThumbnailTask = nil
         isLoading = true
         isPaginating = false
         return loadGeneration
@@ -415,6 +420,74 @@ public final class TVBrowserViewModel {
                 await self.loadNextPage()
                 guard self.currentPage > previousPage else { break }
                 await Task.yield()
+            }
+        }
+    }
+
+    private func scheduleBackgroundThumbnailPrefetch(generation: Int) {
+        backgroundThumbnailTask?.cancel()
+        let candidates = allItems.filter { $0.type == .image || $0.type == .video }
+        guard !candidates.isEmpty else { return }
+
+        backgroundThumbnailTask = Task(priority: .background) { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard let self, !Task.isCancelled, generation == self.loadGeneration else { return }
+
+            let targetSize = CGSize(width: 380, height: 260)
+            for item in candidates {
+                guard !Task.isCancelled, generation == self.loadGeneration else { return }
+                if item.phAssetIdentifier != nil { continue }
+
+                await ThumbnailPrefetchCoordinator.shared.waitUntilIdleForBackground()
+                guard !Task.isCancelled, generation == self.loadGeneration else { return }
+
+                if item.type == .image {
+                    if let sourceID = item.sourceID, let share = item.smbShare, let path = item.smbPath {
+                        let alreadyCached = await SMBImageLoader.shared.hasCachedThumbnail(
+                            sourceID: sourceID,
+                            share: share,
+                            path: path,
+                            fileName: item.name,
+                            fileSize: item.size,
+                            modifiedDate: item.modifiedDate,
+                            targetSize: targetSize
+                        )
+                        if alreadyCached { continue }
+                        _ = await SMBImageLoader.shared.loadThumbnail(
+                            sourceID: sourceID,
+                            share: share,
+                            path: path,
+                            fileName: item.name,
+                            fileSize: item.size,
+                            modifiedDate: item.modifiedDate,
+                            targetSize: targetSize
+                        )
+                    }
+                } else if item.type == .video {
+                    if let sourceID = item.sourceID, let share = item.smbShare, let path = item.smbPath {
+                        let alreadyCached = await SMBVideoThumbnailLoader.shared.hasCachedThumbnail(
+                            sourceID: sourceID,
+                            share: share,
+                            path: path,
+                            fileName: item.name,
+                            fileSize: item.size,
+                            modifiedDate: item.modifiedDate,
+                            targetSize: targetSize
+                        )
+                        if alreadyCached { continue }
+                        _ = await SMBVideoThumbnailLoader.shared.loadThumbnail(
+                            sourceID: sourceID,
+                            share: share,
+                            path: path,
+                            fileName: item.name,
+                            fileSize: item.size,
+                            modifiedDate: item.modifiedDate,
+                            targetSize: targetSize,
+                            itemID: item.id
+                        )
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(50))
             }
         }
     }

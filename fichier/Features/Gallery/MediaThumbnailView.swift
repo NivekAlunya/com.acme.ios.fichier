@@ -268,6 +268,9 @@ public struct MediaThumbnailView: View {
             return
         }
 
+        ThumbnailPrefetchCoordinator.shared.beginVisibleLoad()
+        defer { ThumbnailPrefetchCoordinator.shared.endVisibleLoad() }
+
         await ThumbnailPrefetchCoordinator.shared.waitUntilScrollIdle()
         guard !Task.isCancelled else { return }
 

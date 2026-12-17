@@ -140,6 +140,7 @@ public struct TVVideoPlayerView: View {
                     remoteSeekPreview: viewModel.remoteSeekPreview,
                     playbackRate: viewModel.playbackRate,
                     isPiPActive: viewModel.isPiPActive,
+                    isFavorite: viewModel.isCurrentItemFavorite,
                     isChaptersSheetPresented: viewModel.isShowingChaptersSheet,
                     isTracksSheetPresented: viewModel.isShowingTracksSheet,
                     isSpeedSheetPresented: viewModel.isShowingSpeedSheet,
@@ -175,7 +176,8 @@ public struct TVVideoPlayerView: View {
                     onOpenChapters: { viewModel.openChaptersMenu() },
                     onOpenTracks: { viewModel.openTracksMenu() },
                     onOpenSpeed: { viewModel.openSpeedMenu() },
-                    onTogglePiP: { viewModel.togglePiP() }
+                    onTogglePiP: { viewModel.togglePiP() },
+                    onToggleFavorite: { viewModel.toggleCurrentItemFavorite() }
                 )
                 .transition(reduceMotion ? .identity : .opacity)
             }

@@ -60,6 +60,8 @@ public final class VideoPlayerController {
     
     /// Active resource loader delegate streaming chunks over SMB.
     private var loaderDelegate: SMBAVAssetResourceLoaderDelegate?
+    private var playbackSMBClient: AMSMB2Client?
+    private let playerResourceLoaderQueue = FichierResourceLoaderQueue.makePlayerQueue()
     
     /// Current high-level playback state.
     public var playbackState: PlayerPlaybackState = .idle
@@ -204,6 +206,8 @@ public final class VideoPlayerController {
         currentPlaybackSeconds = 0
         totalDurationSeconds = 0
         tearDownPlayer(deactivateAudioSession: false)
+        MediaDetailStore.shared.setPlaybackActive(true)
+        Task { await SMBVideoThumbnailLoader.shared.setPlaybackActive(true) }
         hasAttemptedFallback = false
         isExplicitEngineOverride = (preferredKind != nil)
         currentlyLoadedItem = item
@@ -211,7 +215,7 @@ public final class VideoPlayerController {
         playbackState = .loading
         errorMessage = nil
         
-        // Link video thumbnail as the folder's video icon when played
+        // Defer folder icon thumbnailing until after playback has stabilized so it doesn't compete with AVPlayer startup.
         linkFolderVideoThumbnail(for: item)
         
         VideoAudioSessionCoordinator.enqueuePlaybackSessionActivation()
@@ -241,6 +245,7 @@ public final class VideoPlayerController {
     private func linkFolderVideoThumbnail(for item: MediaItem) {
         folderIconTask?.cancel()
         folderIconTask = Task(priority: .utility) { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
             guard let self, !Task.isCancelled else { return }
             if let thumb = await self.manager.downloadThumbnail(for: item) {
                 guard !Task.isCancelled else { return }
@@ -275,7 +280,15 @@ public final class VideoPlayerController {
             return
         }
 
+        #if DEBUG
+        let resolveStart = ContinuousClock.now
+        #endif
         let validItem = await manager.resolveValidItem(for: item)
+        #if DEBUG
+        let resolveDur = resolveStart.duration(to: .now)
+        let resolveMs = Int(resolveDur.components.seconds * 1000 + resolveDur.components.attoseconds / 1_000_000_000_000_000)
+        logi("[Player] resolveValidItem took=\(resolveMs)ms size=\(validItem.size) isExtended=\(isExtended)")
+        #endif
         guard !Task.isCancelled else { return }
 
         if isExtended {
@@ -306,7 +319,8 @@ public final class VideoPlayerController {
            ) {
             let password = await self.manager.password(for: server)
             guard !Task.isCancelled else { return }
-            let options = VLCPlaybackOptions(
+            let options = VLCPlaybackOptions.forMedia(
+                fileSize: validItem.size,
                 username: server.username,
                 password: password
             )
@@ -321,9 +335,10 @@ public final class VideoPlayerController {
     private func setupRemoteNativeStream(for validItem: MediaItem) async {
         self.engineKind = .native
         let streamURL = SMBAVAssetResourceLoaderDelegate.makeStreamURL(fileName: validItem.name)
+        let client = await resolvePlaybackSMBClient()
         guard validItem.size > 0,
               streamURL.scheme == SMBAVAssetResourceLoaderDelegate.scheme,
-              let client = await self.manager.clientActor.activeClient() else {
+              let client else {
             let desc = String(localized: .Strings.videoPlayerErrorInvalidStreamUrl)
             self.errorMessage = desc
             self.playbackState = .failed(desc)
@@ -338,17 +353,33 @@ public final class VideoPlayerController {
             path: validItem.smbRelativePath,
             fileName: validItem.name,
             fileSize: validItem.size,
-            chunkSize: 512 * 1024
+            chunkSize: SMBAVAssetResourceLoaderDelegate.recommendedChunkSize(forFileSize: validItem.size)
         )
         self.loaderDelegate = delegate
 
         // AVAssetResourceLoader requires a GCD queue for delegate callbacks (no async API
         // exists). The delegate is retained in `loaderDelegate` because the asset only holds it weakly.
-        asset.resourceLoader.setDelegate(delegate, queue: FichierResourceLoaderQueue.shared)
+        asset.resourceLoader.setDelegate(delegate, queue: playerResourceLoaderQueue)
 
         let playerItem = AVPlayerItem(asset: asset)
-        playerItem.preferredForwardBufferDuration = 2.0
+        playerItem.preferredForwardBufferDuration =
+            SMBAVAssetResourceLoaderDelegate.recommendedForwardBufferDuration(forFileSize: validItem.size)
         self.setupNativeEngine(with: playerItem, for: validItem, isRemoteStream: true)
+    }
+
+    /// Returns a dedicated `AMSMB2Client` for native `AVPlayer` streaming so playback never contends
+    /// with gallery thumbnails on the shared browser SMB connection.
+    private func resolvePlaybackSMBClient() async -> (any SMBClientProtocol)? {
+        if let playbackSMBClient {
+            return playbackSMBClient
+        }
+        if let activeServer = await manager.clientActor.activeServerConnection() {
+            let serverPassword = await manager.password(for: activeServer)
+            let dedicated = AMSMB2Client(server: activeServer, password: serverPassword, label: "playback")
+            playbackSMBClient = dedicated
+            return dedicated
+        }
+        return await manager.clientActor.activeClient()
     }
     
     /// Switches between Native (`AVPlayerEngine`) and VLC (`TVVLCPlayerEngine`) playback backends,
@@ -676,6 +707,8 @@ public final class VideoPlayerController {
     ///
     /// - Parameter deactivateAudioSession: Whether to release the system audio session.
     public func tearDownPlayer(deactivateAudioSession: Bool = false) {
+        MediaDetailStore.shared.setPlaybackActive(false)
+        Task { await SMBVideoThumbnailLoader.shared.setPlaybackActive(false) }
         hasDisappeared = false
         if let currentEngine = engine, let loadedItem = currentlyLoadedItem {
             let secs = currentEngine.currentTime
@@ -709,6 +742,7 @@ public final class VideoPlayerController {
         folderIconTask = nil
         cameraRollExporter.cancel()
         tearDownActiveEngines()
+        playbackSMBClient = nil
         playbackState = .idle
         errorMessage = nil
         
