@@ -36,6 +36,9 @@ public struct MediaBrowserSplitView: View {
     /// Shared namespace coordinating zoom-from-thumbnail full-screen viewer transitions.
     @Namespace private var viewerTransitionNamespace
 
+    @State private var miniPlayerCorner: MiniPlayerCorner = .bottomTrailing
+    @State private var splitViewSize: CGSize = .zero
+
     /// Default public initializer.
     public init() {}
 
@@ -121,12 +124,36 @@ public struct MediaBrowserSplitView: View {
             .navigationTransition(.zoom(sourceID: context.item.id, in: viewerTransitionNamespace))
         }
         .fullScreenCover(item: $navigation.activeVideoContext) { context in
-            VideoDetailView(
-                manager: storageManager,
-                videos: context.resolvedItems(matching: \.isVideo),
-                initialItem: context.item
-            )
-            .navigationTransition(.zoom(sourceID: context.item.id, in: viewerTransitionNamespace))
+            if let controller = navigation.activeVideoController {
+                VideoDetailView(
+                    controller: controller,
+                    onMinimize: {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                            navigation.minimizeVideoPlayer()
+                        }
+                    },
+                    onClose: {
+                        navigation.closeVideoPlayer()
+                    }
+                )
+                .navigationTransition(.zoom(sourceID: context.item.id, in: viewerTransitionNamespace))
+            }
+        }
+        .onChange(of: navigation.activeVideoContext?.id) { oldID, newID in
+            guard oldID != nil, newID == nil,
+                  navigation.videoPresentationMode == .fullScreen,
+                  let controller = navigation.activeVideoController else {
+                return
+            }
+            let isPlaying = controller.playbackState.isPlaying
+                || (controller.engine?.isPlaying == true)
+            if isPlaying {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                    navigation.videoPresentationMode = .mini
+                }
+            } else {
+                navigation.closeVideoPlayer()
+            }
         }
         #if !os(tvOS)
         .fullScreenCover(item: $navigation.activePDFContext) { context in
@@ -138,6 +165,32 @@ public struct MediaBrowserSplitView: View {
             .navigationTransition(.zoom(sourceID: context.item.id, in: viewerTransitionNamespace))
         }
         #endif
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            splitViewSize = newSize
+        }
+        .overlay(alignment: .topLeading) {
+            if navigation.videoPresentationMode == .mini,
+               navigation.activeVideoContext == nil,
+               let controller = navigation.activeVideoController {
+                FloatingMiniPlayerView(
+                    controller: controller,
+                    containerSize: splitViewSize,
+                    corner: $miniPlayerCorner,
+                    onExpand: {
+                        navigation.expandVideoPlayer()
+                    },
+                    onClose: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            navigation.closeVideoPlayer()
+                        }
+                    }
+                )
+                .transition(.scale(scale: 0.85).combined(with: .opacity))
+                .zIndex(90)
+            }
+        }
         .sheet(item: $navigation.activeSheet) { sheet in
             switch sheet {
             case .settings:
@@ -173,7 +226,17 @@ public struct MediaBrowserSplitView: View {
             },
             onSelectPicture: { item, currentDisplayPictures in
                 AppKeyboardDismissal.dismiss()
-                navigation.presentViewer(for: item, contextItems: currentDisplayPictures)
+                if item.isVideo {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                        navigation.presentVideo(
+                            manager: storageManager,
+                            item: item,
+                            contextItems: currentDisplayPictures
+                        )
+                    }
+                } else {
+                    navigation.presentViewer(for: item, contextItems: currentDisplayPictures)
+                }
             }
         )
         .navigationTitle(folder.name)

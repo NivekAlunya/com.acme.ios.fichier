@@ -34,10 +34,13 @@ public struct VideoDetailView: View {
     
     /// Optional external dismissal callback when presented as a full-screen overlay.
     private let onDismiss: (() -> Void)?
-    
+
+    /// Optional callback invoked when minimizing into the floating mini player.
+    private let onMinimize: (() -> Void)?
+
     /// Central video player controller driving state and playback.
     @State private var controller: VideoPlayerController
-    
+
     /// Designated public initializer.
     ///
     /// - Parameters:
@@ -57,6 +60,7 @@ public struct VideoDetailView: View {
         self.videos = resolvedVideos
         self.initialItem = initialItem
         self.onDismiss = onDismiss
+        self.onMinimize = nil
         self._controller = State(
             initialValue: VideoPlayerController(
                 manager: manager,
@@ -64,6 +68,20 @@ public struct VideoDetailView: View {
                 initialItem: initialItem
             )
         )
+    }
+
+    /// Presents an existing `VideoPlayerController` session with minimize and close callbacks.
+    public init(
+        controller: VideoPlayerController,
+        onMinimize: @escaping () -> Void,
+        onClose: @escaping () -> Void
+    ) {
+        self.manager = controller.manager
+        self.videos = controller.videos
+        self.initialItem = controller.currentItem
+        self.onDismiss = onClose
+        self.onMinimize = onMinimize
+        self._controller = State(initialValue: controller)
     }
     
     public var body: some View {
@@ -112,11 +130,14 @@ public struct VideoDetailView: View {
                     onDismiss: {
                         controller.tearDownPlayer(deactivateAudioSession: true)
                         performDismiss()
-                    }
+                    },
+                    onMinimize: onMinimize
                 )
             }
         .task(id: controller.currentItem.id) {
-            controller.setupPlayer(for: controller.currentItem)
+            if controller.currentlyLoadedItem?.id != controller.currentItem.id || controller.playbackState == .idle {
+                controller.setupPlayer(for: controller.currentItem)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) { notification in
             controller.handleItemFailedToPlayToEndTime(notification)
@@ -132,7 +153,9 @@ public struct VideoDetailView: View {
             controller.handleViewAppear()
         }
         .onDisappear {
-            controller.handleViewDisappear()
+            if onMinimize == nil {
+                controller.handleViewDisappear()
+            }
         }
         #if !os(tvOS)
         .background {

@@ -20,12 +20,18 @@ import FichierKit
 public struct VideoPlayerCanvasView: View {
     /// Active video player controller.
     public var controller: VideoPlayerController
-    
+
+    /// Enables interactive tap/horizontal-seek gesture overlays when `true`.
+    public var isInteractive: Bool
+
     /// Designated public initializer.
     ///
-    /// - Parameter controller: Active video player controller.
-    public init(controller: VideoPlayerController) {
+    /// - Parameters:
+    ///   - controller: Active video player controller.
+    ///   - isInteractive: Whether tap and horizontal scrubbing gestures are active.
+    public init(controller: VideoPlayerController, isInteractive: Bool = true) {
         self.controller = controller
+        self.isInteractive = isInteractive
     }
     
     public var body: some View {
@@ -53,21 +59,25 @@ public struct VideoPlayerCanvasView: View {
         .contentShape(Rectangle())
         #if !os(tvOS)
         .overlay {
-            HorizontalSeekGestureView(
-                onChanged: handleHorizontalSeekChanged,
-                onEnded: handleHorizontalSeekEnded,
-                onTap: {
-                    controller.toggleControls()
-                },
-                onTwoFingerTap: {
-                    controller.handleTwoFingerTap()
-                }
-            )
-            .ignoresSafeArea()
+            if isInteractive {
+                HorizontalSeekGestureView(
+                    onChanged: handleHorizontalSeekChanged,
+                    onEnded: handleHorizontalSeekEnded,
+                    onTap: {
+                        controller.toggleControls()
+                    },
+                    onTwoFingerTap: {
+                        controller.handleTwoFingerTap()
+                    }
+                )
+                .ignoresSafeArea()
+            }
         }
         #else
         .onTapGesture {
-            controller.toggleControls()
+            if isInteractive {
+                controller.toggleControls()
+            }
         }
         #endif
     }

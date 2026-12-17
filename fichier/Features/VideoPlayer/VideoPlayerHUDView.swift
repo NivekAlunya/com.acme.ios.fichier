@@ -17,15 +17,24 @@ public struct VideoPlayerHUDView: View {
     
     /// Callback triggered upon tapping the top bar dismiss button.
     public var onDismiss: () -> Void
-    
+
+    /// Optional callback triggered upon tapping the top bar minimize button.
+    public var onMinimize: (() -> Void)?
+
     /// Designated public initializer.
     ///
     /// - Parameters:
     ///   - controller: Active video player controller.
     ///   - onDismiss: Dismissal handler.
-    public init(controller: VideoPlayerController, onDismiss: @escaping () -> Void) {
+    ///   - onMinimize: Optional minimize handler.
+    public init(
+        controller: VideoPlayerController,
+        onDismiss: @escaping () -> Void,
+        onMinimize: (() -> Void)? = nil
+    ) {
         self.controller = controller
         self.onDismiss = onDismiss
+        self.onMinimize = onMinimize
     }
     
     public var body: some View {
@@ -34,7 +43,11 @@ public struct VideoPlayerHUDView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .top) {
                 VStack(spacing: 12) {
-                    VideoPlayerTopBarView(controller: controller, onDismiss: onDismiss)
+                    VideoPlayerTopBarView(
+                        controller: controller,
+                        onDismiss: onDismiss,
+                        onMinimize: onMinimize
+                    )
                     VideoPlayerToastBannerView(controller: controller)
                 }
                 .opacity(controller.showControls ? 1 : 0)
