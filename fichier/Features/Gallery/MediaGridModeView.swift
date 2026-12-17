@@ -107,8 +107,16 @@ struct MediaGridModeView: View {
             .onDisappear {
                 ThumbnailPrefetchCoordinator.shared.setScrolling(false, sourceID: scrollSourceID)
             }
-            .onChange(of: currentDirectoryID) { _, _ in
-                proxy.scrollTo("topOfGrid", anchor: .top)
+            .onChange(of: currentDirectoryID) { _, newDirectoryID in
+                if manager.lastOpenedSubfolderIDByParentID[newDirectoryID] == nil {
+                    proxy.scrollTo("topOfGrid", anchor: .top)
+                }
+            }
+            .onChange(of: folders) { _, _ in
+                restoreScrollToOpenedSubfolderIfNeeded(proxy: proxy)
+            }
+            .onAppear {
+                restoreScrollToOpenedSubfolderIfNeeded(proxy: proxy)
             }
             .refreshable {
                 await onRefresh()
@@ -117,6 +125,15 @@ struct MediaGridModeView: View {
     }
 
     // MARK: - Subfolders Section
+
+    private func restoreScrollToOpenedSubfolderIfNeeded(proxy: ScrollViewProxy) {
+        guard let targetID = manager.lastOpenedSubfolderIDByParentID[currentDirectoryID],
+              folders.contains(where: { $0.id == targetID }) else {
+            return
+        }
+        manager.consumeLastOpenedSubfolderID(for: currentDirectoryID)
+        proxy.scrollTo(targetID, anchor: .center)
+    }
 
     @ViewBuilder
     private var foldersSection: some View {
@@ -134,6 +151,7 @@ struct MediaGridModeView: View {
                         FolderCardView(folder: subfolder, gridSize: gridSize)
                     }
                     .buttonStyle(.plain)
+                    .id(subfolder.id)
                     .contextMenu(isSelectionMode ? nil : ContextMenu {
                         MediaFolderContextMenu(
                             folder: subfolder,

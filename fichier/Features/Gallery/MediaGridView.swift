@@ -565,6 +565,7 @@ struct MediaGridView: View {
     ///
     /// - Parameter folder: The destination folder `MediaItem`.
     func navigateToFolder(_ folder: MediaItem) {
+        viewModel.manager.recordOpenedSubfolder(folder, inParentDirectoryID: viewModel.currentDirectoryID)
         if let onSelectFolder {
             onSelectFolder(folder)
         } else {
