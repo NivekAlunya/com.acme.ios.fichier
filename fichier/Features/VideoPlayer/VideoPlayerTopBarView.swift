@@ -21,20 +21,29 @@ public struct VideoPlayerTopBarView: View {
     
     /// Callback invoked to close and dismiss the video player.
     public var onDismiss: () -> Void
-    
+
+    /// Optional callback invoked to minimize the playing video into the floating mini player.
+    public var onMinimize: (() -> Void)?
+
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.fichierTheme) private var theme
     @State private var pendingDownloadKind: DownloadActionKind?
-    
+
     /// Designated public initializer.
     ///
     /// - Parameters:
     ///   - controller: Active video player controller.
     ///   - onDismiss: Dismissal handler.
-    public init(controller: VideoPlayerController, onDismiss: @escaping () -> Void) {
+    ///   - onMinimize: Optional minimize-to-mini-player handler.
+    public init(
+        controller: VideoPlayerController,
+        onDismiss: @escaping () -> Void,
+        onMinimize: (() -> Void)? = nil
+    ) {
         self.controller = controller
         self.onDismiss = onDismiss
+        self.onMinimize = onMinimize
     }
     
     /// True on iPad and Mac regular horizontal size classes.
@@ -53,6 +62,9 @@ public struct VideoPlayerTopBarView: View {
                 VStack(spacing: 8) {
                     HStack(spacing: 8) {
                         closeButton
+                        if let onMinimize {
+                            minimizeButton(action: onMinimize)
+                        }
                         
                         Spacer()
                         
@@ -65,8 +77,13 @@ public struct VideoPlayerTopBarView: View {
                 .padding(.top, 2)
             } else {
                 HStack(spacing: 12) {
-                    closeButton
-                        .padding(.leading, 16)
+                    HStack(spacing: 8) {
+                        closeButton
+                        if let onMinimize {
+                            minimizeButton(action: onMinimize)
+                        }
+                    }
+                    .padding(.leading, 16)
                     
                     Spacer(minLength: 8)
                     
@@ -102,6 +119,26 @@ public struct VideoPlayerTopBarView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(.Strings.commonClose))
+    }
+
+    private func minimizeButton(action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(.ultraThinMaterial)
+                .clipShape(Circle())
+                .overlay(
+                    Circle()
+                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                )
+                .shadow(color: .black.opacity(0.4), radius: 6, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(.Strings.videoPlayerActionMinimize))
     }
     
     /// Compact volume slider bar bound to controller volume and mute state.

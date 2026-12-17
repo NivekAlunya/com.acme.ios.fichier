@@ -40,6 +40,15 @@ public final class AppNavigationCoordinator {
     /// Target video presentation context containing the focused item and playlist items.
     public var activeVideoContext: MediaViewerContext?
 
+    /// Preserved context for expanding `FloatingMiniPlayerView` back into `fullScreenCover`.
+    public var activeMiniVideoContext: MediaViewerContext?
+
+    /// Shared controller for the active full-screen or minimized video session.
+    public var activeVideoController: VideoPlayerController?
+
+    /// Current presentation mode of the active video player session.
+    public var videoPresentationMode: VideoPresentationMode = .hidden
+
     #if !os(tvOS)
     /// Target PDF presentation context containing the focused item and document items.
     public var activePDFContext: MediaViewerContext?
@@ -268,6 +277,65 @@ public final class AppNavigationCoordinator {
             activePictureContext = context
             shouldAutoStartSlideshow = autoStartSlideshow
         }
+    }
+
+    /// Presents or expands the video player for `item` while preserving an already-playing session if the same item is selected.
+    public func presentVideo(
+        manager: StorageLocationManager,
+        item: MediaItem,
+        contextItems: [MediaItem]
+    ) {
+        let videos = contextItems.filter { $0.isVideo }
+        let resolvedVideos = videos.isEmpty ? [item] : videos
+        let context = MediaViewerContext(item: item, contextItems: resolvedVideos)
+
+        if let existing = activeVideoController, existing.currentItem.id == item.id {
+            activeMiniVideoContext = context
+            activeVideoContext = context
+            videoPresentationMode = .fullScreen
+            return
+        }
+
+        activeVideoController?.tearDownPlayer(deactivateAudioSession: false)
+        activeVideoController = VideoPlayerController(
+            manager: manager,
+            videos: resolvedVideos,
+            initialItem: item
+        )
+        activeMiniVideoContext = context
+        activeVideoContext = context
+        videoPresentationMode = .fullScreen
+    }
+
+    /// Minimizes the active full-screen video player into the floating mini player without stopping playback.
+    public func minimizeVideoPlayer() {
+        guard activeVideoController != nil else { return }
+        if let activeVideoContext {
+            activeMiniVideoContext = activeVideoContext
+        }
+        videoPresentationMode = .mini
+        activeVideoContext = nil
+    }
+
+    /// Expands the floating mini player back into `fullScreenCover`.
+    public func expandVideoPlayer() {
+        guard let controller = activeVideoController else { return }
+        let context = activeMiniVideoContext ?? MediaViewerContext(
+            item: controller.currentItem,
+            contextItems: controller.videos
+        )
+        activeMiniVideoContext = context
+        videoPresentationMode = .fullScreen
+        activeVideoContext = context
+    }
+
+    /// Stops playback, releases player resources, and hides the video player.
+    public func closeVideoPlayer() {
+        activeVideoController?.tearDownPlayer(deactivateAudioSession: true)
+        activeVideoController = nil
+        activeMiniVideoContext = nil
+        activeVideoContext = nil
+        videoPresentationMode = .hidden
     }
 
     /// Starts an automatic slideshow from the first image in `items`.
