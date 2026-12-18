@@ -632,8 +632,10 @@ extension StorageLocationManager {
         if memoryCachedThumbnail(for: item, maxDimension: MediaCacheManager.standardThumbnailDimension) != nil {
             return true
         }
-        return await Task.detached(priority: .background) {
-            MediaCacheManager.shared.hasThumbnail(for: diskKey)
+        guard !Task.isCancelled else { return false }
+        return await Task.detached(priority: .utility) {
+            guard !Task.isCancelled else { return false }
+            return MediaCacheManager.shared.hasThumbnail(for: diskKey)
         }.value
     }
 
