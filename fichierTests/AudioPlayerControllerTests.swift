@@ -2,15 +2,16 @@
 //  AudioPlayerControllerTests.swift
 //  fichierTests
 //
-//
 
-#if DEBUG && canImport(XCTest)
-import XCTest
+#if DEBUG
+import Testing
 import FichierKit
 @testable import Fichier
 
+@Suite("AudioPlayerController Tests")
 @MainActor
-final class AudioPlayerControllerTests: XCTestCase {
+struct AudioPlayerControllerTests {
+
     private func makeAudioItem(name: String, folder: String = "Album") -> MediaItem {
         MediaItem(
             locationID: "loc_test",
@@ -21,7 +22,8 @@ final class AudioPlayerControllerTests: XCTestCase {
         )
     }
 
-    func testInitialQueueStateAndMetadata() {
+    @Test("Initial queue state and metadata")
+    func initialQueueStateAndMetadata() {
         let manager = StorageLocationManager()
         let track1 = makeAudioItem(name: "01 - Intro.flac", folder: "My Album")
         let track2 = makeAudioItem(name: "02 - Main.mp3", folder: "My Album")
@@ -32,17 +34,18 @@ final class AudioPlayerControllerTests: XCTestCase {
         )
         defer { controller.tearDownPlayer(deactivateAudioSession: false) }
 
-        XCTAssertEqual(controller.currentIndex, 0)
-        XCTAssertTrue(controller.hasMultipleTracks)
-        XCTAssertEqual(controller.displayTitle, "01 - Intro")
-        XCTAssertEqual(controller.folderDisplayName, "My Album")
-        XCTAssertTrue(controller.canGoNext)
-        XCTAssertFalse(controller.canGoPrevious)
-        XCTAssertEqual(controller.repeatMode, .off)
-        XCTAssertFalse(controller.isShuffled)
+        #expect(controller.currentIndex == 0)
+        #expect(controller.hasMultipleTracks)
+        #expect(controller.displayTitle == "01 - Intro")
+        #expect(controller.folderDisplayName == "My Album")
+        #expect(controller.canGoNext)
+        #expect(!controller.canGoPrevious)
+        #expect(controller.repeatMode == .off)
+        #expect(!controller.isShuffled)
     }
 
-    func testRepeatModeCyclingAndBoundaryNavigation() {
+    @Test("Repeat mode cycling updates boundary navigation")
+    func repeatModeCyclingAndBoundaryNavigation() {
         let manager = StorageLocationManager()
         let track1 = makeAudioItem(name: "track1.mp3")
         let track2 = makeAudioItem(name: "track2.mp3")
@@ -53,23 +56,24 @@ final class AudioPlayerControllerTests: XCTestCase {
         )
         defer { controller.tearDownPlayer(deactivateAudioSession: false) }
 
-        XCTAssertFalse(controller.canGoNext)
-        XCTAssertTrue(controller.canGoPrevious)
+        #expect(!controller.canGoNext)
+        #expect(controller.canGoPrevious)
 
         controller.cycleRepeatMode()
-        XCTAssertEqual(controller.repeatMode, .all)
-        XCTAssertTrue(controller.canGoNext)
+        #expect(controller.repeatMode == .all)
+        #expect(controller.canGoNext)
 
         controller.cycleRepeatMode()
-        XCTAssertEqual(controller.repeatMode, .one)
-        XCTAssertTrue(controller.canGoNext)
+        #expect(controller.repeatMode == .one)
+        #expect(controller.canGoNext)
 
         controller.cycleRepeatMode()
-        XCTAssertEqual(controller.repeatMode, .off)
-        XCTAssertFalse(controller.canGoNext)
+        #expect(controller.repeatMode == .off)
+        #expect(!controller.canGoNext)
     }
 
-    func testNextAndCompletionBehaviorAcrossRepeatModes() {
+    @Test("Next and completion behavior across repeat modes")
+    func nextAndCompletionBehaviorAcrossRepeatModes() {
         let manager = StorageLocationManager()
         let track1 = makeAudioItem(name: "track1.mp3")
         let track2 = makeAudioItem(name: "track2.mp3")
@@ -81,29 +85,27 @@ final class AudioPlayerControllerTests: XCTestCase {
         defer { controller.tearDownPlayer(deactivateAudioSession: false) }
 
         controller.next(fromCompletion: false)
-        XCTAssertEqual(controller.currentItem.id, track2.id)
+        #expect(controller.currentItem.id == track2.id)
 
-        // End of queue with repeat .off pauses and resets playback position
         controller.currentPlaybackSeconds = 42
         controller.next(fromCompletion: true)
-        XCTAssertEqual(controller.currentItem.id, track2.id)
-        XCTAssertEqual(controller.playbackState, .paused)
-        XCTAssertEqual(controller.currentPlaybackSeconds, 0)
+        #expect(controller.currentItem.id == track2.id)
+        #expect(controller.playbackState == .paused)
+        #expect(controller.currentPlaybackSeconds == 0)
 
-        // Repeat .all wraps back to track1
         controller.repeatMode = .all
         controller.next(fromCompletion: true)
-        XCTAssertEqual(controller.currentItem.id, track1.id)
+        #expect(controller.currentItem.id == track1.id)
 
-        // Repeat .one restarts current track on completion without advancing
         controller.currentPlaybackSeconds = 18
         controller.repeatMode = .one
         controller.next(fromCompletion: true)
-        XCTAssertEqual(controller.currentItem.id, track1.id)
-        XCTAssertEqual(controller.currentPlaybackSeconds, 0)
+        #expect(controller.currentItem.id == track1.id)
+        #expect(controller.currentPlaybackSeconds == 0)
     }
 
-    func testPreviousRewindsAfterThreeSecondsAndNavigatesOtherwise() {
+    @Test("Previous rewinds after 3s and navigates otherwise")
+    func previousRewindsAfterThreeSecondsAndNavigatesOtherwise() {
         let manager = StorageLocationManager()
         let track1 = makeAudioItem(name: "track1.mp3")
         let track2 = makeAudioItem(name: "track2.mp3")
@@ -116,21 +118,21 @@ final class AudioPlayerControllerTests: XCTestCase {
 
         controller.currentPlaybackSeconds = 5.0
         controller.previous()
-        XCTAssertEqual(controller.currentItem.id, track2.id)
-        XCTAssertEqual(controller.currentPlaybackSeconds, 0)
+        #expect(controller.currentItem.id == track2.id)
+        #expect(controller.currentPlaybackSeconds == 0)
 
         controller.currentPlaybackSeconds = 1.5
         controller.previous()
-        XCTAssertEqual(controller.currentItem.id, track1.id)
+        #expect(controller.currentItem.id == track1.id)
 
-        // Wrap to last track when repeatMode is .all
         controller.repeatMode = .all
         controller.currentPlaybackSeconds = 0.5
         controller.previous()
-        XCTAssertEqual(controller.currentItem.id, track2.id)
+        #expect(controller.currentItem.id == track2.id)
     }
 
-    func testShuffleKeepsCurrentTrackAndVisitsRemainingTracks() {
+    @Test("Shuffle preserves current track and visits remaining tracks")
+    func shuffleKeepsCurrentTrackAndVisitsRemainingTracks() {
         let manager = StorageLocationManager()
         let tracks = (1...4).map { makeAudioItem(name: "track\($0).mp3") }
         let controller = AudioPlayerController(
@@ -141,18 +143,18 @@ final class AudioPlayerControllerTests: XCTestCase {
         defer { controller.tearDownPlayer(deactivateAudioSession: false) }
 
         controller.toggleShuffle()
-        XCTAssertTrue(controller.isShuffled)
-        XCTAssertEqual(controller.currentItem.id, tracks[1].id)
-        XCTAssertFalse(controller.canGoPrevious)
-        XCTAssertTrue(controller.canGoNext)
+        #expect(controller.isShuffled)
+        #expect(controller.currentItem.id == tracks[1].id)
+        #expect(!controller.canGoPrevious)
+        #expect(controller.canGoNext)
 
         var visitedIDs: Set<String> = [controller.currentItem.id]
         for _ in 0..<3 {
             controller.next(fromCompletion: false)
             visitedIDs.insert(controller.currentItem.id)
         }
-        XCTAssertEqual(visitedIDs.count, 4)
-        XCTAssertFalse(controller.canGoNext)
+        #expect(visitedIDs.count == 4)
+        #expect(!controller.canGoNext)
     }
 }
 #endif

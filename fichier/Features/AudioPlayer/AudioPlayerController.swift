@@ -460,13 +460,15 @@ public final class AudioPlayerController {
     func syncNowPlaying() {
         lastNowPlayingSyncTime = currentPlaybackSeconds
         nowPlaying.updateNowPlaying(
-            title: displayTitle,
-            artist: folderDisplayName,
-            duration: totalDurationSeconds,
-            elapsed: currentPlaybackSeconds,
-            rate: playbackRate,
-            isPlaying: playbackState.isPlaying,
-            artworkImage: coverImage
+            AudioNowPlayingMetadata(
+                title: displayTitle,
+                artist: folderDisplayName,
+                duration: totalDurationSeconds,
+                elapsed: currentPlaybackSeconds,
+                rate: playbackRate,
+                isPlaying: playbackState.isPlaying,
+                artworkImage: coverImage
+            )
         )
     }
 }

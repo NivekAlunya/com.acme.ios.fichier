@@ -3,41 +3,47 @@
 //  fichier
 //
 
-#if DEBUG && canImport(XCTest)
-import XCTest
+#if DEBUG
+import Foundation
+import Testing
 import FichierKit
 @testable import Fichier
 
+@Suite("VideoTrackManager Tests")
 @MainActor
-final class VideoTrackManagerTests: XCTestCase {
-    func testInitialState() {
+struct VideoTrackManagerTests {
+
+    @Test("Initial state has empty tracks and normal playback rate")
+    func initialState() {
         let manager = VideoTrackManager()
-        XCTAssertTrue(manager.availableAudios.isEmpty)
-        XCTAssertNil(manager.selectedAudioID)
-        XCTAssertTrue(manager.availableSubtitles.isEmpty)
-        XCTAssertNil(manager.selectedSubtitleID)
-        XCTAssertFalse(manager.isSubtitlesEnabled)
-        XCTAssertFalse(manager.hasOptions)
-        XCTAssertEqual(manager.playbackRate, .normal)
+        #expect(manager.availableAudios.isEmpty)
+        #expect(manager.selectedAudioID == nil)
+        #expect(manager.availableSubtitles.isEmpty)
+        #expect(manager.selectedSubtitleID == nil)
+        #expect(!manager.isSubtitlesEnabled)
+        #expect(!manager.hasOptions)
+        #expect(manager.playbackRate == .normal)
     }
-    
-    func testResetClearsState() {
+
+    @Test("Reset clears loaded tracks and selections")
+    func resetClearsState() {
         let manager = VideoTrackManager()
         let dummyURL = URL(fileURLWithPath: "/dev/null")
         let engine = TVVLCPlayerEngine()
         engine.load(url: dummyURL)
-        
+
         manager.loadTracks(for: engine)
         manager.reset()
-        
-        XCTAssertTrue(manager.availableAudios.isEmpty)
-        XCTAssertNil(manager.selectedAudioID)
-        XCTAssertTrue(manager.availableSubtitles.isEmpty)
-        XCTAssertNil(manager.selectedSubtitleID)
-        XCTAssertFalse(manager.isSubtitlesEnabled)
+
+        #expect(manager.availableAudios.isEmpty)
+        #expect(manager.selectedAudioID == nil)
+        #expect(manager.availableSubtitles.isEmpty)
+        #expect(manager.selectedSubtitleID == nil)
+        #expect(!manager.isSubtitlesEnabled)
     }
-    
-    func testLoadTracksPrependsOffOptionAndMapsAudioAndSubtitles() {
+
+    @Test("loadTracks prepends Off option and maps audio and subtitle tracks")
+    func loadTracksPrependsOffOptionAndMapsAudioAndSubtitles() {
         let manager = VideoTrackManager()
         let engine = MockPlayerEngine()
         let audio0 = PlayerAudioTrack(id: "aud_0", title: "English")
@@ -50,61 +56,64 @@ final class VideoTrackManagerTests: XCTestCase {
 
         manager.loadTracks(for: engine)
 
-        XCTAssertEqual(manager.availableAudios.map(\.id), ["aud_0", "aud_1"])
-        XCTAssertEqual(manager.selectedAudioID, "aud_1")
-        XCTAssertEqual(manager.availableSubtitles.map(\.id), ["sub_off", "sub_0"])
-        XCTAssertEqual(manager.selectedSubtitleID, "sub_off")
-        XCTAssertFalse(manager.isSubtitlesEnabled)
-        XCTAssertTrue(manager.hasOptions)
+        #expect(manager.availableAudios.map(\.id) == ["aud_0", "aud_1"])
+        #expect(manager.selectedAudioID == "aud_1")
+        #expect(manager.availableSubtitles.map(\.id) == ["sub_off", "sub_0"])
+        #expect(manager.selectedSubtitleID == "sub_off")
+        #expect(!manager.isSubtitlesEnabled)
+        #expect(manager.hasOptions)
     }
 
-    func testSelectAudioUpdatesSelection() {
+    @Test("selectAudio updates selection on manager and engine")
+    func selectAudioUpdatesSelection() {
         let manager = VideoTrackManager()
         let engine = MockPlayerEngine()
         let audio = PlayerAudioTrack(id: "vlc_audio_1_English", title: "English", languageCode: "en")
         let option = VideoTrackOption(id: audio.id, displayName: audio.title, playerAudioTrack: audio)
-        
+
         manager.selectAudio(option: option, engine: engine)
-        
-        XCTAssertEqual(manager.selectedAudioID, audio.id)
-        XCTAssertEqual(engine.selectedAudioTrack, audio)
+
+        #expect(manager.selectedAudioID == audio.id)
+        #expect(engine.selectedAudioTrack == audio)
     }
-    
-    func testSelectAndToggleSubtitleUpdatesSelection() {
+
+    @Test("selectSubtitle and toggleSubtitles update selection")
+    func selectAndToggleSubtitleUpdatesSelection() {
         let manager = VideoTrackManager()
         let engine = MockPlayerEngine()
         let subtitle = PlayerSubtitleTrack(id: "vlc_sub_2_French", title: "French", languageCode: "fr")
         engine.availableSubtitleTracks = [subtitle]
         manager.loadTracks(for: engine)
-        
+
         let subOption = VideoTrackOption(id: subtitle.id, displayName: subtitle.title, playerSubtitleTrack: subtitle)
         manager.selectSubtitle(option: subOption, engine: engine)
-        
-        XCTAssertEqual(manager.selectedSubtitleID, subtitle.id)
-        XCTAssertTrue(manager.isSubtitlesEnabled)
-        XCTAssertEqual(engine.selectedSubtitleTrack, subtitle)
-        
+
+        #expect(manager.selectedSubtitleID == subtitle.id)
+        #expect(manager.isSubtitlesEnabled)
+        #expect(engine.selectedSubtitleTrack == subtitle)
+
         let offOption = VideoTrackOption(id: "sub_off", displayName: "Off", playerSubtitleTrack: nil)
         manager.selectSubtitle(option: offOption, engine: engine)
-        
-        XCTAssertEqual(manager.selectedSubtitleID, "sub_off")
-        XCTAssertFalse(manager.isSubtitlesEnabled)
-        XCTAssertNil(engine.selectedSubtitleTrack)
-        
+
+        #expect(manager.selectedSubtitleID == "sub_off")
+        #expect(!manager.isSubtitlesEnabled)
+        #expect(engine.selectedSubtitleTrack == nil)
+
         manager.toggleSubtitles(engine: engine)
-        XCTAssertEqual(manager.selectedSubtitleID, subtitle.id)
-        XCTAssertTrue(manager.isSubtitlesEnabled)
-        XCTAssertEqual(engine.selectedSubtitleTrack, subtitle)
+        #expect(manager.selectedSubtitleID == subtitle.id)
+        #expect(manager.isSubtitlesEnabled)
+        #expect(engine.selectedSubtitleTrack == subtitle)
     }
-    
-    func testSetPlaybackRateUpdatesEngine() {
+
+    @Test("setPlaybackRate updates engine rate")
+    func setPlaybackRateUpdatesEngine() {
         let manager = VideoTrackManager()
         let engine = MockPlayerEngine()
-        
+
         manager.setPlaybackRate(.speed1_5, for: engine)
-        
-        XCTAssertEqual(manager.playbackRate, .speed1_5)
-        XCTAssertEqual(engine.playbackRate, 1.5, accuracy: 0.001)
+
+        #expect(manager.playbackRate == .speed1_5)
+        #expect(abs(engine.playbackRate - 1.5) < 0.001)
     }
 }
 #endif

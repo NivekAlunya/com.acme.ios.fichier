@@ -25,8 +25,8 @@ This document provides a comprehensive catalog of all features and capabilities 
 - **Manual Host Connection**:
   - Direct connection to network storage by entering hostname / IP address, port, share name, and credentials.
   - Supports guest/anonymous access as well as authenticated access.
-- **Secure Keychain Storage (`SMBKeychain`)**:
-  - Credentials (usernames and passwords) are securely stored in the iOS Keychain Services API.
+- **Secure Keychain Storage (`SMBPasswordStore`)**:
+  - Credentials (usernames and passwords) are securely stored in the Keychain Services API via `FichierKit.SMBPasswordStore`.
   - Credentials persist securely across device restarts without plain-text exposure.
 - **Multiple Server & Share Mounting**:
   - Seamlessly switch between different mounted SMB shares and storage partitions on the fly.
@@ -102,22 +102,22 @@ This document provides a comprehensive catalog of all features and capabilities 
 
 ## 4. Video Player & Streaming Engine
 
-- **Hybrid Dual-Engine Architecture (`VideoPlayerEngineProtocol`)**:
-  - Automatically identifies whether a media file is native to Apple (`.mp4`, `.mov`, `.m4v`) or an extended open format (`.mkv`, `.avi`, `.webm`, `.flv`, `.wmv`, `.ts`, `.ogv`, `.rm`).
-  - **Native Engine (`NativePlayerEngine`)**: Powered by `AVFoundation` with `AVPlayer` and hardware acceleration for standard Apple-supported codecs (H.264, HEVC, ProRes, AAC, ALAC).
-  - **Extended Engine (`ExtendedPlayerEngine`)**: Powered by VideoLAN `VLCKit` (LibVLC) for wide open-format container and codec compatibility (VP8, VP9, Vorbis, AC-3, E-AC-3, DTS, TrueHD, ASS/SSA subtitles).
+- **Hybrid Dual-Engine Architecture (`FichierKit.PlayerEngine`)**:
+  - Automatically identifies whether a media file is native to Apple (`.mp4`, `.mov`, `.m4v`, `.3gp`) or an extended open format (`.mkv`, `.avi`, `.webm`, `.flv`, `.wmv`, `.ts`, `.ogv`, `.rm`, etc.).
+  - **Native Engine (`FichierKit.AVPlayerEngine`)**: Powered by `AVFoundation` with `AVPlayer` and hardware acceleration for standard Apple-supported codecs (H.264, HEVC, ProRes, AAC, ALAC).
+  - **Extended Engine (`FichierKit.TVVLCPlayerEngine`)**: Powered by VideoLAN `VLCKit` (LibVLC) for wide open-format container and codec compatibility (VP8, VP9, Vorbis, AC-3, E-AC-3, DTS, TrueHD, ASS/SSA subtitles).
   - **Unified Canvas (`VideoPlayerCanvasView`)**: Seamlessly switches between `CustomVideoPlayerRepresentable` (AVPlayerLayer) and `VLCPlayerCanvasRepresentable` (UIView drawable) with 0 UI divergence for controls, gestures, scrubbing, and timeline updates.
-- **Pure Swift 6 HTTP Loopback Streaming (`SMBStreamingServerActor`)**:
+- **Pure Swift 6 HTTP Loopback Streaming (`FichierKit.SMBStreamingServer`)**:
   - Runs a lightweight loopback HTTP server on `127.0.0.1` powered by Apple's `Network` framework (`NWListener`).
-  - Bridges LibVLC's HTTP stream client to the async `SMBClientActor.fetchMediaRange` interface without downloading or staging the media file on disk.
-  - Automatically translates HTTP `Range: bytes=start-end` headers into 512KB SMB range fetches with persistent connection reuse and structured task cancellation.
+  - Bridges LibVLC's HTTP stream client to the async `SMBClientProtocol.readMediaRange` interface without downloading or staging the media file on disk.
+  - Automatically translates HTTP `Range: bytes=start-end` headers into SMB range fetches with persistent connection reuse and structured task cancellation.
 - **Decoupled Architecture (Video Player 2.0)**:
-  - **Playback Controller (`VideoPlayerController`)**: `@Observable @MainActor` coordinator managing engine lifecycle, 512KB chunk streaming over SMB, periodic time observation, volume/mute state, and audio session configuration.
-  - **Explicit State Machine (`VideoPlaybackState`)**: Strict `Sendable` enum (`.idle`, `.loading`, `.buffering`, `.playing`, `.paused`, `.failed`) preventing race conditions and contradictory playback flags.
+  - **Playback Controller (`VideoPlayerController`)**: `@Observable @MainActor` coordinator managing engine lifecycle, SMB range streaming, periodic time observation, volume/mute state, and audio session configuration.
+  - **Explicit State Machine (`FichierKit.PlayerPlaybackState`)**: Strict `Sendable` enum (`.idle`, `.loading`, `.buffering`, `.playing`, `.paused`, `.failed`) preventing race conditions and contradictory playback flags.
   - **Seek Coordinator (`VideoSeekCoordinator`)**: Dedicated seeking pipeline isolating generational seek invalidation (`seekGeneration`), adaptive keyframe snapping (0.5s–1.5s), 100ms throttle pacing, 250ms stationary frame debounce, and 2.5s watchdog protection.
   - **Single-Responsibility View Layer**: Decoupled into `VideoPlayerCanvasView`, `VideoPlayerHUDView`, `VideoPlayerTopBarView`, `VideoPlayerCenterControlsView`, `VideoPlayerBottomBarView`, `VideoPlayerToastBannerView`, and a lightweight container `VideoDetailView`. High-frequency time observer ticks (2 Hz) only invalidate the timeline progress bar rather than re-evaluating the video canvas or HUD.
 - **Progressive Byte-Range SMB Streaming**:
-  - Custom `AVAssetResourceLoaderDelegate` (`SMBResourceLoaderDelegate`) intercepts AVFoundation streaming queries and fetches raw byte ranges directly from the SMB server over TCP port 445.
+  - Custom `AVAssetResourceLoaderDelegate` (`SMBAVAssetResourceLoaderDelegate`) intercepts AVFoundation streaming queries and fetches raw byte ranges directly from the SMB server over TCP port 445.
   - Instant playback startup for large files (including 50GB+ 4K HDR videos) without downloading the complete file.
 - **Instant Local File Playback**:
   - Detects if a video is already stored in local cache and plays directly from file storage with 0ms buffering.
@@ -301,21 +301,20 @@ flowchart TD
 - **Two-Tier Cache Architecture**:
   - **Thread-Safe Memory Cache (`ThreadSafeMemoryCache`)**: Fast LRU in-memory RAM cache with `@unchecked Sendable` isolation over `NSCache` for immediate scrolling and instantaneous UI updates.
   - **Standardized Master Disk Cache (`MediaCacheManager`)**: Persistent disk cache standardizing on a single 560px master thumbnail dimension (`standardThumbnailDimension`) to eliminate redundant re-encodings across grid sizes, with background FIFO eviction and one-tap manual cache clearing.
-- **Extended Video Thumbnailing (`VLCMediaThumbnailerActor`, `VLCMediaThumbnailerSession`)**:
+- **Extended Video Thumbnailing (`FichierKit.VLCVideoThumbnailActor`, `FichierKit.VLCVideoThumbnailSession`)**:
   - Full thumbnail frame extraction for open containers and non-Apple codecs (`.mkv`, `.avi`, `.webm`, `.flv`, `.wmv`, `.ts`, `.ogv`, etc.) powered by VLCKit (`VLCMediaThumbnailer`).
   - Serialized actor execution prevents memory spikes and LibVLC thread contention, with watchdog timeouts preventing hangs on corrupt files.
-  - Seamlessly bridges loopback HTTP streaming (`SMBStreamingServerActor`) to extract keyframes directly from remote SMB shares on demand.
-- **Actor-Isolated SMB Concurrency (`SMBClientActor`)**:
+  - Seamlessly bridges loopback HTTP streaming (`FichierKit.SMBStreamingServer`) to extract keyframes directly from remote SMB shares on demand.
+- **Actor-Isolated SMB Concurrency (`FichierKit.AMSMB2Client` & `SMBClientActor`)**:
   - Encapsulates C-based SMB protocol engine (`libsmb2`) within a dedicated Swift Actor to guarantee absolute thread safety without deadlocks or race conditions.
-- **Concurrency Throttling (`VideoThumbnailLimiter`)**:
-  - Prevents network saturation by strictly limiting concurrent video thumbnail generation requests to 2, ensuring the SMB socket remains responsive for active playback.
+- **Concurrency Throttling (`FichierKit.SMBVideoThumbnailLimiter`)**:
+  - Prevents network saturation by limiting concurrent video thumbnail generation requests (1 for SMB, 2 for local), ensuring the SMB socket remains responsive for active playback.
 
 ---
 
 ## 9. Swift 6 & Concurrency Architecture
 
-- **100% Modern Swift Concurrency**:
-  - Built strictly using `actor`, `async/await`, `Task`, `@MainActor`, and `Sendable`.
-  - Zero legacy synchronization primitives (no `NSLock`, `pthread_mutex`, `os_unfair_lock`, `DispatchSemaphore`, or GCD queues).
+- **Modern Swift Concurrency**:
+  - Built using `actor`, `async/await`, `Task`, `@MainActor`, and `Sendable`, with `FichierResourceLoaderQueue` isolated strictly for `AVAssetResourceLoader.setDelegate(_:queue:)` (which has no async Apple API).
 - **Strict Single Definition Rule**:
-  - Every Swift `struct`, `class`, `actor`, and `enum` resides in its own dedicated source file (87 modular application files and 10 unit test suites across all domains).
+  - Every Swift `struct`, `class`, `actor`, and `enum` resides in its own dedicated source file (**131** `fichier` files, **79** `FichierTV` files, and **137** `FichierKit` library source files).

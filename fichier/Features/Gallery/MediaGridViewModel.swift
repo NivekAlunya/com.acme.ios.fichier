@@ -110,45 +110,46 @@ final class MediaGridViewModel {
         }
         let sortedFolders = sortItems(listFolders, by: sortOption)
 
-        var listPictures = searchText.isEmpty ? sourcePictures : sourcePictures.filter {
-            $0.name.localizedCaseInsensitiveContains(searchText)
-        }
-        switch favoriteFilter {
-        case .all:
-            break
-        case .favorites:
-            listPictures = listPictures.filter { favoritesManager.isFavorite(id: $0.id) }
-        case .notFavorites:
-            listPictures = listPictures.filter { !favoritesManager.isFavorite(id: $0.id) }
-        }
-        switch mediaFilter {
-        case .all:
-            break
-        case .photos:
-            listPictures = listPictures.filter(\.isImage)
-        case .videos:
-            listPictures = listPictures.filter { $0.isVideo }
-        case .audio:
-            listPictures = listPictures.filter(\.isAudio)
-        #if !os(tvOS)
-        case .documents:
-            listPictures = listPictures.filter { $0.isPDF }
-        #endif
-        }
-        switch watchFilter {
-        case .all:
-            break
-        case .watched:
-            listPictures = listPictures.filter {
-                $0.isVideo && playbackStore.isFinished(for: $0)
-            }
-        case .unwatched:
-            listPictures = listPictures.filter {
-                $0.isVideo && !playbackStore.isFinished(for: $0)
-            }
-        }
+        let listPictures = sourcePictures.filter { matchesPictureFilters($0) }
         let sortedPictures = sortItems(listPictures, by: sortOption)
         return (sortedFolders, sortedPictures)
+    }
+
+    private func matchesPictureFilters(_ item: MediaItem) -> Bool {
+        if !searchText.isEmpty, !item.name.localizedCaseInsensitiveContains(searchText) {
+            return false
+        }
+        return matchesFavoriteFilter(item)
+            && matchesMediaFilter(item)
+            && matchesWatchFilter(item)
+    }
+
+    private func matchesFavoriteFilter(_ item: MediaItem) -> Bool {
+        switch favoriteFilter {
+        case .all: return true
+        case .favorites: return favoritesManager.isFavorite(id: item.id)
+        case .notFavorites: return !favoritesManager.isFavorite(id: item.id)
+        }
+    }
+
+    private func matchesMediaFilter(_ item: MediaItem) -> Bool {
+        switch mediaFilter {
+        case .all: return true
+        case .photos: return item.isImage
+        case .videos: return item.isVideo
+        case .audio: return item.isAudio
+        #if !os(tvOS)
+        case .documents: return item.isPDF
+        #endif
+        }
+    }
+
+    private func matchesWatchFilter(_ item: MediaItem) -> Bool {
+        switch watchFilter {
+        case .all: return true
+        case .watched: return item.isVideo && playbackStore.isFinished(for: item)
+        case .unwatched: return item.isVideo && !playbackStore.isFinished(for: item)
+        }
     }
 
     func mediaSectionHeader(for count: Int) -> LocalizedStringResource {

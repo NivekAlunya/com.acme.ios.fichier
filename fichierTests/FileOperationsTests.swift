@@ -3,30 +3,30 @@
 //  fichierTests
 //
 
-#if DEBUG && canImport(XCTest)
-import XCTest
+#if DEBUG
+import Foundation
+import Testing
 @testable import Fichier
 import FichierKit
 
-final class FileOperationsTests: XCTestCase {
+@Suite("FileOperations Tests")
+final class FileOperationsTests {
     
-    private var tempDirectory: URL!
-    
-    override func setUp() async throws {
-        try await super.setUp()
+    private let tempDirectory: URL
+
+    init() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        tempDirectory = dir
+        self.tempDirectory = dir
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: tempDirectory)
     }
     
-    override func tearDown() async throws {
-        if let dir = tempDirectory {
-            try? FileManager.default.removeItem(at: dir)
-        }
-        try await super.tearDown()
-    }
+    @Test
     
-    func testCreateFolderSuccess() async throws {
+    func createFolderSuccess() async throws {
         let actor = LocalStorageActor()
         let rootItem = MediaItem(
             locationID: "test_loc",
@@ -39,14 +39,16 @@ final class FileOperationsTests: XCTestCase {
         
         let createdFolder = try await actor.createFolder(named: "NewSubfolder", in: rootItem, locationID: "test_loc")
         
-        XCTAssertEqual(createdFolder.name, "NewSubfolder")
-        XCTAssertTrue(createdFolder.isDirectory)
-        XCTAssertEqual(createdFolder.path, "NewSubfolder")
-        let localURL = try XCTUnwrap(createdFolder.localURL)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: localURL.path))
+        #expect(createdFolder.name == "NewSubfolder")
+        #expect(createdFolder.isDirectory)
+        #expect(createdFolder.path == "NewSubfolder")
+        let localURL = try #require(createdFolder.localURL)
+        #expect(FileManager.default.fileExists(atPath: localURL.path))
     }
     
-    func testCreateFolderInvalidNames() async {
+    @Test
+    
+    func createFolderInvalidNames() async {
         let actor = LocalStorageActor()
         let rootItem = MediaItem(
             locationID: "test_loc",
@@ -59,58 +61,60 @@ final class FileOperationsTests: XCTestCase {
         
         do {
             _ = try await actor.createFolder(named: "  ", in: rootItem, locationID: "test_loc")
-            XCTFail("Expected invalid name error for whitespace")
+            Issue.record("Expected invalid name error for whitespace")
         } catch let error as FileOperationError {
             if case .invalidName = error {
                 // Success
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         } catch {
-            XCTFail("Unexpected error type: \(error)")
+            Issue.record("Unexpected error type: \(error)")
         }
         
         do {
             _ = try await actor.createFolder(named: "Invalid/Name", in: rootItem, locationID: "test_loc")
-            XCTFail("Expected invalid name error for slashes")
+            Issue.record("Expected invalid name error for slashes")
         } catch let error as FileOperationError {
             if case .invalidName = error {
                 // Success
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         } catch {
-            XCTFail("Unexpected error type: \(error)")
+            Issue.record("Unexpected error type: \(error)")
         }
         
         do {
             _ = try await actor.createFolder(named: "..", in: rootItem, locationID: "test_loc")
-            XCTFail("Expected invalid name error for parent traversal ..")
+            Issue.record("Expected invalid name error for parent traversal ..")
         } catch let error as FileOperationError {
             if case .invalidName = error {
                 // Success
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         } catch {
-            XCTFail("Unexpected error type: \(error)")
+            Issue.record("Unexpected error type: \(error)")
         }
         
         do {
             _ = try await actor.createFolder(named: ".", in: rootItem, locationID: "test_loc")
-            XCTFail("Expected invalid name error for current directory .")
+            Issue.record("Expected invalid name error for current directory .")
         } catch let error as FileOperationError {
             if case .invalidName = error {
                 // Success
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         } catch {
-            XCTFail("Unexpected error type: \(error)")
+            Issue.record("Unexpected error type: \(error)")
         }
     }
     
-    func testCreateFolderAlreadyExists() async throws {
+    @Test
+    
+    func createFolderAlreadyExists() async throws {
         let actor = LocalStorageActor()
         let rootItem = MediaItem(
             locationID: "test_loc",
@@ -125,17 +129,19 @@ final class FileOperationsTests: XCTestCase {
         
         do {
             _ = try await actor.createFolder(named: "ExistingFolder", in: rootItem, locationID: "test_loc")
-            XCTFail("Expected already exists error")
+            Issue.record("Expected already exists error")
         } catch let error as FileOperationError {
             if case .itemAlreadyExists = error {
                 // Success
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         }
     }
     
-    func testMoveItemSuccess() async throws {
+    @Test
+    
+    func moveItemSuccess() async throws {
         let actor = LocalStorageActor()
         
         // Setup source and destination directories
@@ -167,12 +173,14 @@ final class FileOperationsTests: XCTestCase {
         
         try await actor.moveItems([itemToMove], to: destFolderItem)
         
-        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
+        #expect(!(FileManager.default.fileExists(atPath: fileURL.path)))
         let targetPath = folderB.appendingPathComponent("test.txt").path
-        XCTAssertTrue(FileManager.default.fileExists(atPath: targetPath))
+        #expect(FileManager.default.fileExists(atPath: targetPath))
     }
     
-    func testMoveFolderCannotMoveIntoSelf() async throws {
+    @Test
+    
+    func moveFolderCannotMoveIntoSelf() async throws {
         let actor = LocalStorageActor()
         
         let folderA = tempDirectory.appendingPathComponent("FolderA", isDirectory: true)
@@ -200,29 +208,31 @@ final class FileOperationsTests: XCTestCase {
         // Cannot move into self
         do {
             try await actor.moveItems([itemA], to: itemA)
-            XCTFail("Expected cannotMoveIntoSelf error")
+            Issue.record("Expected cannotMoveIntoSelf error")
         } catch let error as FileOperationError {
             if case .cannotMoveIntoSelf = error {
                 // Success
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         }
         
         // Cannot move into child subfolder
         do {
             try await actor.moveItems([itemA], to: subItem)
-            XCTFail("Expected cannotMoveIntoSelf error")
+            Issue.record("Expected cannotMoveIntoSelf error")
         } catch let error as FileOperationError {
             if case .cannotMoveIntoSelf = error {
                 // Success
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         }
     }
     
-    func testMoveItemsDuplicateFilenameBatchFails() async throws {
+    @Test
+    
+    func moveItemsDuplicateFilenameBatchFails() async throws {
         let actor = LocalStorageActor()
         
         let folder1 = tempDirectory.appendingPathComponent("Folder1", isDirectory: true)
@@ -244,28 +254,29 @@ final class FileOperationsTests: XCTestCase {
         
         do {
             try await actor.moveItems([item1, item2], to: destItem)
-            XCTFail("Expected itemAlreadyExists error for intra-batch collision")
+            Issue.record("Expected itemAlreadyExists error for intra-batch collision")
         } catch let error as FileOperationError {
             if case .itemAlreadyExists(let name) = error {
-                XCTAssertEqual(name, "conflict.txt")
+                #expect(name == "conflict.txt")
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         }
         
         // Ensure atomic pre-flight preserved original files
-        XCTAssertTrue(FileManager.default.fileExists(atPath: file1.path))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: file2.path))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: destFolder.appendingPathComponent("conflict.txt").path))
+        #expect(FileManager.default.fileExists(atPath: file1.path))
+        #expect(FileManager.default.fileExists(atPath: file2.path))
+        #expect(!(FileManager.default.fileExists(atPath: destFolder.appendingPathComponent("conflict.txt").path)))
     }
     
-    @MainActor
-    func testStorageLocationManagerCapabilities() {
+    @Test
+    
+    @MainActor func storageLocationManagerCapabilities() {
         let manager = StorageLocationManager()
         
         // Photos
         manager.currentLocation = StorageLocation.photos
-        XCTAssertFalse(manager.canManageCurrentFolder)
+        #expect(!(manager.canManageCurrentFolder))
         
         let photoItem = MediaItem(
             name: "photo.jpg",
@@ -273,7 +284,7 @@ final class FileOperationsTests: XCTestCase {
             isDirectory: false,
             phAssetIdentifier: "123"
         )
-        XCTAssertFalse(manager.canManageItem(photoItem))
+        #expect(!(manager.canManageItem(photoItem)))
         
         // Local Folder
         let savedFolder = SavedFolderLocation(name: "LocalDocs", bookmarkData: Data(), isICloud: false)
@@ -285,7 +296,7 @@ final class FileOperationsTests: XCTestCase {
             isDirectory: false,
             localURL: URL(fileURLWithPath: "/tmp/doc.pdf")
         )
-        XCTAssertTrue(manager.canManageItem(localItem))
+        #expect(manager.canManageItem(localItem))
 
         // SMB Location
         let smbConn = SavedSMBConnection(host: "192.168.1.10", username: "user", lastConnected: Date())
@@ -299,7 +310,7 @@ final class FileOperationsTests: XCTestCase {
             isDirectory: true
         )
         manager.selectedFolder = smbShareFolder
-        XCTAssertTrue(manager.canManageCurrentFolder)
+        #expect(manager.canManageCurrentFolder)
         
         let smbFile = MediaItem(
             locationID: smbConn.id,
@@ -308,10 +319,12 @@ final class FileOperationsTests: XCTestCase {
             path: "movie.mp4",
             isDirectory: false
         )
-        XCTAssertTrue(manager.canManageItem(smbFile))
+        #expect(manager.canManageItem(smbFile))
     }
 
-    func testSMBClientActorFileOperations() async throws {
+    @Test
+
+    func sMBClientActorFileOperations() async throws {
         let mockClient = MockSMBClient(shares: ["Media"])
         let server = SavedSMBConnection(host: "192.168.1.20", username: "admin", lastConnected: Date())
         let actor = SMBClientActor { _, _ in mockClient }
@@ -320,11 +333,11 @@ final class FileOperationsTests: XCTestCase {
 
         // Create folder
         let createdFolder = try await actor.createFolder(named: "NewFolder", inShare: "Media", atPath: "")
-        XCTAssertEqual(createdFolder.name, "NewFolder")
-        XCTAssertEqual(createdFolder.path, "/NewFolder")
-        XCTAssertTrue(createdFolder.isDirectory)
+        #expect(createdFolder.name == "NewFolder")
+        #expect(createdFolder.path == "/NewFolder")
+        #expect(createdFolder.isDirectory)
         let created = await mockClient.createdDirectories
-        XCTAssertEqual(created.count, 1)
+        #expect(created.count == 1)
 
         // Move item
         let sourceFile = MediaItem(
@@ -336,9 +349,9 @@ final class FileOperationsTests: XCTestCase {
         )
         try await actor.moveItems([sourceFile], to: createdFolder)
         let moved = await mockClient.movedItems
-        XCTAssertEqual(moved.count, 1)
-        XCTAssertEqual(moved.first?.from, "photo.jpg")
-        XCTAssertEqual(moved.first?.to, "NewFolder/photo.jpg")
+        #expect(moved.count == 1)
+        #expect(moved.first?.from == "photo.jpg")
+        #expect(moved.first?.to == "NewFolder/photo.jpg")
 
         // Delete item
         let movedFile = MediaItem(
@@ -350,12 +363,13 @@ final class FileOperationsTests: XCTestCase {
         )
         try await actor.deleteItems([movedFile])
         let removed = await mockClient.removedItems
-        XCTAssertEqual(removed.count, 1)
-        XCTAssertEqual(removed.first?.path, "NewFolder/photo.jpg")
+        #expect(removed.count == 1)
+        #expect(removed.first?.path == "NewFolder/photo.jpg")
     }
 
-    @MainActor
-    func testFolderPickerTreeLazyLoading() async throws {
+    @Test
+
+    @MainActor func folderPickerTreeLazyLoading() async throws {
         let actor = LocalStorageActor()
         let rootItem = MediaItem(
             locationID: "test_loc",
@@ -383,40 +397,41 @@ final class FileOperationsTests: XCTestCase {
 
         // 1. loadFolderPickerTree only loads immediate children of root (FolderA, FolderB)
         let pickerTree = try await manager.loadFolderPickerTree()
-        XCTAssertEqual(pickerTree.count, 1)
+        #expect(pickerTree.count == 1)
         guard let rootInTree = pickerTree.first else {
-            XCTFail("Missing root in picker tree")
+            Issue.record("Missing root in picker tree")
             return
         }
         guard let rootChildren = rootInTree.children else {
-            XCTFail("Missing root children")
+            Issue.record("Missing root children")
             return
         }
-        XCTAssertEqual(rootChildren.count, 2)
+        #expect(rootChildren.count == 2)
         let names = rootChildren.map { $0.name }.sorted()
-        XCTAssertEqual(names, ["FolderA", "FolderB"])
+        #expect(names == ["FolderA", "FolderB"])
 
         // Direct children have not been deeply crawled (their children are nil)
         guard let folderA = rootChildren.first(where: { $0.name == "FolderA" }) else {
-            XCTFail("Missing FolderA")
+            Issue.record("Missing FolderA")
             return
         }
-        XCTAssertNil(folderA.children)
+        #expect(folderA.children == nil)
 
         // 2. Fetch subfolders for FolderA on demand
         let folderASubfolders = try await manager.fetchSubfoldersForPicker(at: folderA)
-        XCTAssertEqual(folderASubfolders.count, 1)
-        XCTAssertEqual(folderASubfolders.first?.name, "NestedUnderA")
+        #expect(folderASubfolders.count == 1)
+        #expect(folderASubfolders.first?.name == "NestedUnderA")
 
         // 3. updateSubfoldersInTree attaches the lazy subfolders cleanly
         let updatedTree = manager.updateSubfoldersInTree(in: pickerTree, targetID: folderA.id, children: folderASubfolders)
         let updatedFolderA = updatedTree.first?.children?.first(where: { $0.name == "FolderA" })
-        XCTAssertEqual(updatedFolderA?.children?.count, 1)
-        XCTAssertEqual(updatedFolderA?.children?.first?.name, "NestedUnderA")
+        #expect(updatedFolderA?.children?.count == 1)
+        #expect(updatedFolderA?.children?.first?.name == "NestedUnderA")
     }
 
-    @MainActor
-    func testDeleteItemsRemovesInPlaceWithoutFullReload() async throws {
+    @Test
+
+    @MainActor func deleteItemsRemovesInPlaceWithoutFullReload() async throws {
         let actor = LocalStorageActor()
         let file1URL = tempDirectory.appendingPathComponent("photo1.jpg")
         let file2URL = tempDirectory.appendingPathComponent("photo2.jpg")
@@ -448,15 +463,16 @@ final class FileOperationsTests: XCTestCase {
         try await manager.deleteItems([item1])
 
         // Assert item1 is removed from manager.pictures without wiping other items
-        XCTAssertEqual(manager.pictures.count, 1)
-        XCTAssertEqual(manager.pictures.first?.id, item2.id)
-        XCTAssertFalse(manager.isLoading)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: file1URL.path))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: file2URL.path))
+        #expect(manager.pictures.count == 1)
+        #expect(manager.pictures.first?.id == item2.id)
+        #expect(!(manager.isLoading))
+        #expect(!(FileManager.default.fileExists(atPath: file1URL.path)))
+        #expect(FileManager.default.fileExists(atPath: file2URL.path))
     }
 
-    @MainActor
-    func testRemoveNodesFromTree() {
+    @Test
+
+    @MainActor func removeNodesFromTree() {
         let child1 = MediaItem(locationID: "loc", name: "Child1", rootName: "Root", path: "Child1", isDirectory: true)
         let child2 = MediaItem(locationID: "loc", name: "Child2", rootName: "Root", path: "Child2", isDirectory: true)
         let parent = MediaItem(
@@ -480,29 +496,32 @@ final class FileOperationsTests: XCTestCase {
         // 1. Remove Child1 from nested hierarchy
         let updatedTree = manager.removeNodesFromTree(in: [root], targetIDs: [child1.id])
         let remainingChildren = updatedTree.first?.children?.first?.children
-        XCTAssertEqual(remainingChildren?.count, 1)
-        XCTAssertEqual(remainingChildren?.first?.id, child2.id)
+        #expect(remainingChildren?.count == 1)
+        #expect(remainingChildren?.first?.id == child2.id)
 
         // 2. Remove Root
         let emptyTree = manager.removeNodesFromTree(in: updatedTree, targetIDs: [root.id])
-        XCTAssertTrue(emptyTree.isEmpty)
+        #expect(emptyTree.isEmpty)
     }
 
-    @MainActor
-    func testUpdateSubfoldersInTreePreservesEmptyArray() {
+    @Test
+
+    @MainActor func updateSubfoldersInTreePreservesEmptyArray() {
         let folder = MediaItem(locationID: "loc", name: "EmptyFolder", rootName: "Root", path: "EmptyFolder", isDirectory: true)
         let manager = StorageLocationManager(worker: SMBClientActor(), localWorker: LocalStorageActor())
 
         let updatedTree = manager.updateSubfoldersInTree(in: [folder], targetID: folder.id, children: [])
         guard let updatedFolder = updatedTree.first else {
-            XCTFail("Missing updated folder")
+            Issue.record("Missing updated folder")
             return
         }
-        XCTAssertNotNil(updatedFolder.children)
-        XCTAssertEqual(updatedFolder.children?.count, 0)
+        #expect(updatedFolder.children != nil)
+        #expect(updatedFolder.children?.isEmpty == true)
     }
 
-    func testLocalStorageActorDeleteFallbackOnNonTrashVolume() async throws {
+    @Test
+
+    func localStorageActorDeleteFallbackOnNonTrashVolume() async throws {
         let actor = LocalStorageActor()
         let testFile = tempDirectory.appendingPathComponent("non_trash_test.txt")
         try Data("test".utf8).write(to: testFile)
@@ -516,11 +535,12 @@ final class FileOperationsTests: XCTestCase {
         )
 
         try await actor.deleteItems([item])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: testFile.path))
+        #expect(!(FileManager.default.fileExists(atPath: testFile.path)))
     }
 
-    @MainActor
-    func testMoveItemsCrossStorageBoundaryFails() async {
+    @Test
+
+    @MainActor func moveItemsCrossStorageBoundaryFails() async {
         let manager = StorageLocationManager(worker: SMBClientActor(), localWorker: LocalStorageActor())
 
         let localItem = MediaItem(
@@ -555,47 +575,49 @@ final class FileOperationsTests: XCTestCase {
         // 1. Moving local item to SMB destination must throw unsupportedStorage
         do {
             try await manager.moveItems([localItem], to: smbDestB)
-            XCTFail("Expected unsupportedStorage error")
+            Issue.record("Expected unsupportedStorage error")
         } catch let error as FileOperationError {
             if case .unsupportedStorage = error {
                 // Expected
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         } catch {
-            XCTFail("Unexpected error: \(error)")
+            Issue.record("Unexpected error: \(error)")
         }
 
         // 2. Moving SMB item from ShareA to ShareB must throw unsupportedStorage
         do {
             try await manager.moveItems([smbItemA], to: smbDestB)
-            XCTFail("Expected unsupportedStorage error")
+            Issue.record("Expected unsupportedStorage error")
         } catch let error as FileOperationError {
             if case .unsupportedStorage = error {
                 // Expected
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         } catch {
-            XCTFail("Unexpected error: \(error)")
+            Issue.record("Unexpected error: \(error)")
         }
 
         // 3. Moving SMB item to Local destination must throw unsupportedStorage
         do {
             try await manager.moveItems([smbItemA], to: localDest)
-            XCTFail("Expected unsupportedStorage error")
+            Issue.record("Expected unsupportedStorage error")
         } catch let error as FileOperationError {
             if case .unsupportedStorage = error {
                 // Expected
             } else {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         } catch {
-            XCTFail("Unexpected error: \(error)")
+            Issue.record("Unexpected error: \(error)")
         }
     }
 
-    func testRenameItemLocalStorage() async throws {
+    @Test
+
+    func renameItemLocalStorage() async throws {
         let actor = LocalStorageActor()
         let fileURL = tempDirectory.appendingPathComponent("old_name.txt")
         try Data("content".utf8).write(to: fileURL)
@@ -610,14 +632,16 @@ final class FileOperationsTests: XCTestCase {
         )
 
         let renamed = try await actor.renameItem(item, to: "renamed.txt")
-        XCTAssertEqual(renamed.name, "renamed.txt")
-        XCTAssertEqual(renamed.path, "renamed.txt")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
-        let newURL = try XCTUnwrap(renamed.localURL)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: newURL.path))
+        #expect(renamed.name == "renamed.txt")
+        #expect(renamed.path == "renamed.txt")
+        #expect(!(FileManager.default.fileExists(atPath: fileURL.path)))
+        let newURL = try #require(renamed.localURL)
+        #expect(FileManager.default.fileExists(atPath: newURL.path))
     }
 
-    func testRenameFolderLocalStorage() async throws {
+    @Test
+
+    func renameFolderLocalStorage() async throws {
         let actor = LocalStorageActor()
         let folderURL = tempDirectory.appendingPathComponent("OldFolder")
         try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
@@ -632,15 +656,17 @@ final class FileOperationsTests: XCTestCase {
         )
 
         let renamed = try await actor.renameItem(item, to: "NewFolder")
-        XCTAssertEqual(renamed.name, "NewFolder")
-        XCTAssertEqual(renamed.path, "NewFolder")
-        XCTAssertTrue(renamed.isDirectory)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: folderURL.path))
-        let newURL = try XCTUnwrap(renamed.localURL)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: newURL.path))
+        #expect(renamed.name == "NewFolder")
+        #expect(renamed.path == "NewFolder")
+        #expect(renamed.isDirectory)
+        #expect(!(FileManager.default.fileExists(atPath: folderURL.path)))
+        let newURL = try #require(renamed.localURL)
+        #expect(FileManager.default.fileExists(atPath: newURL.path))
     }
 
-    func testRenameItemInvalidNames() async throws {
+    @Test
+
+    func renameItemInvalidNames() async throws {
         let actor = LocalStorageActor()
         let fileURL = tempDirectory.appendingPathComponent("test.txt")
         try Data("test".utf8).write(to: fileURL)
@@ -658,20 +684,22 @@ final class FileOperationsTests: XCTestCase {
         for invalidName in invalidNames {
             do {
                 _ = try await actor.renameItem(item, to: invalidName)
-                XCTFail("Expected invalidName error for '\(invalidName)'")
+                Issue.record("Expected invalidName error for '\(invalidName)'")
             } catch let error as FileOperationError {
                 if case .invalidName = error {
                     // Expected
                 } else {
-                    XCTFail("Expected invalidName but got \(error)")
+                    Issue.record("Expected invalidName but got \(error)")
                 }
             } catch {
-                XCTFail("Unexpected error: \(error)")
+                Issue.record("Unexpected error: \(error)")
             }
         }
     }
 
-    func testRenameItemCollisionThrows() async throws {
+    @Test
+
+    func renameItemCollisionThrows() async throws {
         let actor = LocalStorageActor()
         let file1 = tempDirectory.appendingPathComponent("file1.txt")
         let file2 = tempDirectory.appendingPathComponent("file2.txt")
@@ -689,19 +717,21 @@ final class FileOperationsTests: XCTestCase {
 
         do {
             _ = try await actor.renameItem(item, to: "file2.txt")
-            XCTFail("Expected itemAlreadyExists error")
+            Issue.record("Expected itemAlreadyExists error")
         } catch let error as FileOperationError {
             if case .itemAlreadyExists = error {
                 // Expected
             } else {
-                XCTFail("Expected itemAlreadyExists but got \(error)")
+                Issue.record("Expected itemAlreadyExists but got \(error)")
             }
         } catch {
-            XCTFail("Unexpected error: \(error)")
+            Issue.record("Unexpected error: \(error)")
         }
     }
 
-    func testRenameItemSMB() async throws {
+    @Test
+
+    func renameItemSMB() async throws {
         let mockClient = MockSMBClient(shares: ["Media"])
         let server = SavedSMBConnection(host: "192.168.1.50", username: "admin", lastConnected: Date())
         let actor = SMBClientActor { _, _ in mockClient }
@@ -717,16 +747,18 @@ final class FileOperationsTests: XCTestCase {
         )
 
         let renamed = try await actor.renameItem(sourceFile, to: "new_photo.jpg")
-        XCTAssertEqual(renamed.name, "new_photo.jpg")
-        XCTAssertEqual(renamed.path, "new_photo.jpg")
+        #expect(renamed.name == "new_photo.jpg")
+        #expect(renamed.path == "new_photo.jpg")
 
         let moved = await mockClient.movedItems
-        XCTAssertEqual(moved.count, 1)
-        XCTAssertEqual(moved.first?.from, "old_photo.jpg")
-        XCTAssertEqual(moved.first?.to, "new_photo.jpg")
+        #expect(moved.count == 1)
+        #expect(moved.first?.from == "old_photo.jpg")
+        #expect(moved.first?.to == "new_photo.jpg")
     }
 
-    func testRenameItemCaseOnlyLocalStorage() async throws {
+    @Test
+
+    func renameItemCaseOnlyLocalStorage() async throws {
         let actor = LocalStorageActor()
         let fileURL = tempDirectory.appendingPathComponent("lowercase.txt")
         try Data("case-content".utf8).write(to: fileURL)
@@ -741,14 +773,15 @@ final class FileOperationsTests: XCTestCase {
         )
 
         let renamed = try await actor.renameItem(item, to: "LowerCase.txt")
-        XCTAssertEqual(renamed.name, "LowerCase.txt")
-        let newURL = try XCTUnwrap(renamed.localURL)
-        XCTAssertEqual(newURL.lastPathComponent, "LowerCase.txt")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: newURL.path))
+        #expect(renamed.name == "LowerCase.txt")
+        let newURL = try #require(renamed.localURL)
+        #expect(newURL.lastPathComponent == "LowerCase.txt")
+        #expect(FileManager.default.fileExists(atPath: newURL.path))
     }
 
-    @MainActor
-    func testRenameFolderTreeDescendantPaths() async throws {
+    @Test
+
+    @MainActor func renameFolderTreeDescendantPaths() async throws {
         let folderA = tempDirectory.appendingPathComponent("FolderA")
         let subFolder = folderA.appendingPathComponent("SubFolder")
         let subSubFolder = subFolder.appendingPathComponent("SubSubFolder")
@@ -788,46 +821,49 @@ final class FileOperationsTests: XCTestCase {
         manager.folderTree = [folderAItem]
 
         let renamed = try await manager.renameItem(folderAItem, to: "FolderB")
-        XCTAssertEqual(renamed.name, "FolderB")
-        XCTAssertEqual(renamed.path, "FolderB")
+        #expect(renamed.name == "FolderB")
+        #expect(renamed.path == "FolderB")
 
         let updatedTree = manager.folderTree
-        let updatedRoot = try XCTUnwrap(updatedTree.first)
-        XCTAssertEqual(updatedRoot.name, "FolderB")
-        XCTAssertEqual(updatedRoot.path, "FolderB")
+        let updatedRoot = try #require(updatedTree.first)
+        #expect(updatedRoot.name == "FolderB")
+        #expect(updatedRoot.path == "FolderB")
 
-        let updatedChildren = try XCTUnwrap(updatedRoot.children)
-        let updatedSub = try XCTUnwrap(updatedChildren.first)
-        XCTAssertEqual(updatedSub.path, "FolderB/SubFolder")
-        XCTAssertEqual(updatedSub.localURL?.lastPathComponent, "SubFolder")
+        let updatedChildren = try #require(updatedRoot.children)
+        let updatedSub = try #require(updatedChildren.first)
+        #expect(updatedSub.path == "FolderB/SubFolder")
+        #expect(updatedSub.localURL?.lastPathComponent == "SubFolder")
 
-        let updatedSubSub = try XCTUnwrap(updatedSub.children?.first)
-        XCTAssertEqual(updatedSubSub.path, "FolderB/SubFolder/SubSubFolder")
-        XCTAssertEqual(updatedSubSub.localURL?.lastPathComponent, "SubSubFolder")
+        let updatedSubSub = try #require(updatedSub.children?.first)
+        #expect(updatedSubSub.path == "FolderB/SubFolder/SubSubFolder")
+        #expect(updatedSubSub.localURL?.lastPathComponent == "SubSubFolder")
     }
 
-    func testDownloadProgressThrottler() async {
+    @Test
+
+    func downloadProgressThrottler() async {
         let throttler = DownloadProgressThrottler(minimumInterval: .milliseconds(50), minimumPercentDelta: 5)
         
         // Initial micro-step
         let report0 = await throttler.shouldReport(bytes: 10, total: 1000) // 1% < 5%
-        XCTAssertFalse(report0)
+        #expect(!(report0))
 
         // Jump to 10%
         let report10 = await throttler.shouldReport(bytes: 100, total: 1000)
-        XCTAssertTrue(report10)
+        #expect(report10)
 
         // Micro-step to 11% immediately
         let report11 = await throttler.shouldReport(bytes: 110, total: 1000)
-        XCTAssertFalse(report11)
+        #expect(!(report11))
 
         // Completion always reports
         let reportComplete = await throttler.shouldReport(bytes: 1000, total: 1000)
-        XCTAssertTrue(reportComplete)
+        #expect(reportComplete)
     }
 
-    @MainActor
-    func testRenameItemMigratesThumbnailCache() async throws {
+    @Test
+
+    @MainActor func renameItemMigratesThumbnailCache() async throws {
         let fileURL = tempDirectory.appendingPathComponent("pic.jpg")
         try Data("dummy".utf8).write(to: fileURL)
 
@@ -848,7 +884,7 @@ final class FileOperationsTests: XCTestCase {
 
         let oldDiskKey = MediaCacheManager.shared.thumbnailKey(for: item)
         MediaCacheManager.shared.saveThumbnail(sampleImage, for: oldDiskKey)
-        XCTAssertTrue(MediaCacheManager.shared.hasThumbnail(for: oldDiskKey))
+        #expect(MediaCacheManager.shared.hasThumbnail(for: oldDiskKey))
 
         let worker = SMBClientActor()
         let oldMemoryKey = "\(item.id)_thumb" as NSString
@@ -862,30 +898,31 @@ final class FileOperationsTests: XCTestCase {
         manager.pictures = [item]
 
         let renamed = try await manager.renameItem(item, to: "pic2.jpg")
-        XCTAssertEqual(renamed.name, "pic2.jpg")
-        XCTAssertEqual(renamed.path, "pic2.jpg")
+        #expect(renamed.name == "pic2.jpg")
+        #expect(renamed.path == "pic2.jpg")
 
         // 1. Verify thumbnail versions was incremented
-        XCTAssertEqual(manager.thumbnailVersions[renamed.id], 1)
+        #expect(manager.thumbnailVersions[renamed.id] == 1)
 
         // 2. Verify MediaDetailStore was migrated
-        XCTAssertEqual(MediaDetailStore.shared.cachedDetail(for: renamed.id), "100x100")
+        #expect(MediaDetailStore.shared.cachedDetail(for: renamed.id) == "100x100")
 
         // 3. Verify in-memory cache was migrated
         let newMemoryKey = "\(renamed.id)_thumb" as NSString
-        XCTAssertNotNil(worker.getCachedThumbnail(forKey: newMemoryKey))
+        #expect(worker.getCachedThumbnail(forKey: newMemoryKey) != nil)
 
         // 4. Verify disk cache was migrated
         let newDiskKey = MediaCacheManager.shared.thumbnailKey(for: renamed)
-        XCTAssertTrue(MediaCacheManager.shared.hasThumbnail(for: newDiskKey))
+        #expect(MediaCacheManager.shared.hasThumbnail(for: newDiskKey))
 
         // 5. Verify downloadThumbnail succeeds and returns migrated thumbnail
         let loaded = await manager.downloadThumbnail(for: renamed)
-        XCTAssertNotNil(loaded)
+        #expect(loaded != nil)
     }
 
-    @MainActor
-    func testUpdateDescendantPathsDeepHierarchy() {
+    @Test
+
+    @MainActor func updateDescendantPathsDeepHierarchy() {
         let manager = StorageLocationManager()
         let locationID = UUID().uuidString
         let baseURL = tempDirectory.appendingPathComponent("NewParent", isDirectory: true)
@@ -924,18 +961,17 @@ final class FileOperationsTests: XCTestCase {
             newParentURL: baseURL
         )
 
-        XCTAssertEqual(updated.count, 1)
-        XCTAssertEqual(updated[0].path, "NewParent/Sub")
-        XCTAssertEqual(updated[0].localURL, baseURL.appendingPathComponent("Sub", isDirectory: true))
-        XCTAssertEqual(updated[0].children?[0].path, "NewParent/Sub/Deep")
-        XCTAssertEqual(updated[0].children?[0].children?[0].path, "NewParent/Sub/Deep/photo.jpg")
-        XCTAssertEqual(
-            updated[0].children?[0].children?[0].localURL,
-            baseURL.appendingPathComponent("Sub/Deep/photo.jpg", isDirectory: false)
-        )
+        #expect(updated.count == 1)
+        #expect(updated[0].path == "NewParent/Sub")
+        #expect(updated[0].localURL == baseURL.appendingPathComponent("Sub", isDirectory: true))
+        #expect(updated[0].children?[0].path == "NewParent/Sub/Deep")
+        #expect(updated[0].children?[0].children?[0].path == "NewParent/Sub/Deep/photo.jpg")
+        #expect(updated[0].children?[0].children?[0].localURL == baseURL.appendingPathComponent("Sub/Deep/photo.jpg", isDirectory: false))
     }
 
-    func testRenameItemRejectsForbiddenCharacters() async throws {
+    @Test
+
+    func renameItemRejectsForbiddenCharacters() async throws {
         let fileURL = tempDirectory.appendingPathComponent("valid.txt")
         try Data("hello".utf8).write(to: fileURL)
 
@@ -960,7 +996,7 @@ final class FileOperationsTests: XCTestCase {
         for badName in forbiddenNames {
             do {
                 _ = try await localActor.renameItem(item, to: badName)
-                XCTFail("Expected renameItem to throw for forbidden name: \(badName)")
+                Issue.record("Expected renameItem to throw for forbidden name: \(badName)")
             } catch {
                 // Expected to fail sanitization
             }

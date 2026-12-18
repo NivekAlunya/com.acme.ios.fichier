@@ -3,95 +3,100 @@
 //  fichier
 //
 
-#if DEBUG && canImport(XCTest)
-import XCTest
+#if DEBUG
+import Testing
 import CoreMedia
 @testable import Fichier
 
+@Suite("VideoSeekCoordinator Tests")
 @MainActor
-final class VideoSeekCoordinatorTests: XCTestCase {
-    func testInitialState() {
+struct VideoSeekCoordinatorTests {
+
+    @Test("Initial state has zero generation and no active scrub")
+    func initialState() {
         let coordinator = VideoSeekCoordinator()
-        XCTAssertFalse(coordinator.isScrubbingTimeline)
-        XCTAssertFalse(coordinator.isScrubbingWithGesture)
-        XCTAssertFalse(coordinator.isScrubbing)
-        XCTAssertFalse(coordinator.isSeekingFrame)
-        XCTAssertFalse(coordinator.isFinishingSeek)
-        XCTAssertEqual(coordinator.seekGeneration, 0)
-        XCTAssertNil(coordinator.pendingSeekSeconds)
+        #expect(!coordinator.isScrubbingTimeline)
+        #expect(!coordinator.isScrubbingWithGesture)
+        #expect(!coordinator.isScrubbing)
+        #expect(!coordinator.isSeekingFrame)
+        #expect(!coordinator.isFinishingSeek)
+        #expect(coordinator.seekGeneration == 0)
+        #expect(coordinator.pendingSeekSeconds == nil)
     }
-    
-    func testTimelineScrubbingLifecycle() {
+
+    @Test("Timeline scrubbing lifecycle")
+    func timelineScrubbingLifecycle() {
         let coordinator = VideoSeekCoordinator()
-        
+
         coordinator.startTimelineScrubbing(currentPlaybackSeconds: 42.0, isPlaying: false, player: nil)
-        XCTAssertTrue(coordinator.isScrubbingTimeline)
-        XCTAssertTrue(coordinator.isScrubbing)
-        XCTAssertEqual(coordinator.lastSeekTargetSeconds, 42.0)
-        XCTAssertFalse(coordinator.wasPlayingBeforeScrub)
-        
+        #expect(coordinator.isScrubbingTimeline)
+        #expect(coordinator.isScrubbing)
+        #expect(coordinator.lastSeekTargetSeconds == 42.0)
+        #expect(!coordinator.wasPlayingBeforeScrub)
+
         coordinator.endTimelineScrubbing()
-        XCTAssertFalse(coordinator.isScrubbingTimeline)
-        XCTAssertFalse(coordinator.isScrubbing)
+        #expect(!coordinator.isScrubbingTimeline)
+        #expect(!coordinator.isScrubbing)
     }
-    
-    func testTimelineScrubbingWithEngine() {
+
+    @Test("Timeline scrubbing with PlayerEngine")
+    func timelineScrubbingWithEngine() {
         let coordinator = VideoSeekCoordinator()
         coordinator.startTimelineScrubbing(currentPlaybackSeconds: 30.0, isPlaying: true, engine: nil)
-        XCTAssertTrue(coordinator.isScrubbingTimeline)
-        XCTAssertTrue(coordinator.isScrubbing)
-        XCTAssertTrue(coordinator.wasPlayingBeforeScrub)
+        #expect(coordinator.isScrubbingTimeline)
+        #expect(coordinator.isScrubbing)
+        #expect(coordinator.wasPlayingBeforeScrub)
         coordinator.endTimelineScrubbing()
-        XCTAssertFalse(coordinator.isScrubbing)
+        #expect(!coordinator.isScrubbing)
     }
-    
-    func testGestureScrubbingLifecycle() {
+
+    @Test("Gesture scrubbing lifecycle")
+    func gestureScrubbingLifecycle() {
         let coordinator = VideoSeekCoordinator()
-        
+
         coordinator.startGestureScrubbing(currentPlaybackSeconds: 15.5, isPlaying: true, player: nil)
-        XCTAssertTrue(coordinator.isScrubbingWithGesture)
-        XCTAssertTrue(coordinator.isScrubbing)
-        XCTAssertEqual(coordinator.initialScrubTime, 15.5)
-        XCTAssertEqual(coordinator.lastSeekTargetSeconds, 15.5)
-        XCTAssertTrue(coordinator.wasPlayingBeforeScrub)
-        
+        #expect(coordinator.isScrubbingWithGesture)
+        #expect(coordinator.isScrubbing)
+        #expect(coordinator.initialScrubTime == 15.5)
+        #expect(coordinator.lastSeekTargetSeconds == 15.5)
+        #expect(coordinator.wasPlayingBeforeScrub)
+
         coordinator.endGestureScrubbing()
-        XCTAssertFalse(coordinator.isScrubbingWithGesture)
-        XCTAssertFalse(coordinator.isScrubbing)
+        #expect(!coordinator.isScrubbingWithGesture)
+        #expect(!coordinator.isScrubbing)
     }
-    
-    func testLiveSeekToleranceBuckets() {
+
+    @Test("Live seek tolerance buckets scale by delta")
+    func liveSeekToleranceBuckets() {
         let coordinator = VideoSeekCoordinator()
         coordinator.lastSeekTargetSeconds = 10.0
-        
-        // Sub-second jump (< 1.0s delta): fine tolerance (0.5s)
+
         let fineTolerance = coordinator.liveSeekTolerance(for: 10.4)
-        XCTAssertEqual(fineTolerance.seconds, 0.5)
-        
-        // Mid-range jump (1.0..<5.0s delta): medium tolerance (1.5s)
+        #expect(fineTolerance.seconds == 0.5)
+
         let midTolerance = coordinator.liveSeekTolerance(for: 13.0)
-        XCTAssertEqual(midTolerance.seconds, 1.5)
-        
-        // Large jump (>= 5.0s delta): positiveInfinity tolerance
+        #expect(midTolerance.seconds == 1.5)
+
         let coarseTolerance = coordinator.liveSeekTolerance(for: 25.0)
-        XCTAssertTrue(coarseTolerance.isPositiveInfinity)
+        #expect(coarseTolerance.isPositiveInfinity)
     }
-    
-    func testResetIncrementsGenerationAndClearsState() {
+
+    @Test("Reset increments seekGeneration and clears state")
+    func resetIncrementsGenerationAndClearsState() {
         let coordinator = VideoSeekCoordinator()
         coordinator.startTimelineScrubbing(currentPlaybackSeconds: 10, isPlaying: false, player: nil)
-        XCTAssertTrue(coordinator.isScrubbing)
-        
+        #expect(coordinator.isScrubbing)
+
         let prevGeneration = coordinator.seekGeneration
         coordinator.reset()
-        
-        XCTAssertFalse(coordinator.isScrubbingTimeline)
-        XCTAssertFalse(coordinator.isScrubbingWithGesture)
-        XCTAssertFalse(coordinator.isScrubbing)
-        XCTAssertFalse(coordinator.isSeekingFrame)
-        XCTAssertFalse(coordinator.isFinishingSeek)
-        XCTAssertNil(coordinator.pendingSeekSeconds)
-        XCTAssertEqual(coordinator.seekGeneration, prevGeneration + 1)
+
+        #expect(!coordinator.isScrubbingTimeline)
+        #expect(!coordinator.isScrubbingWithGesture)
+        #expect(!coordinator.isScrubbing)
+        #expect(!coordinator.isSeekingFrame)
+        #expect(!coordinator.isFinishingSeek)
+        #expect(coordinator.pendingSeekSeconds == nil)
+        #expect(coordinator.seekGeneration == prevGeneration + 1)
     }
 }
 #endif

@@ -3,64 +3,67 @@
 //  fichier
 //
 
-#if DEBUG && canImport(XCTest)
-import XCTest
+#if DEBUG
+import Testing
 import PDFKit
 import UIKit
 @testable import Fichier
 
+@Suite("PDFKitCoordinator Tests")
 @MainActor
-final class PDFKitCoordinatorTests: XCTestCase {
-    func testCoordinatorInitialization() {
+struct PDFKitCoordinatorTests {
+
+    @Test("Coordinator initialization and single tap callback")
+    func coordinatorInitialization() {
         var pageChangedCalled = false
         var tapCalled = false
-        
+
         let coordinator = PDFKitCoordinator(
             onPageChange: { _, _ in pageChangedCalled = true },
             onTap: { tapCalled = true }
         )
-        
-        XCTAssertNotNil(coordinator)
+
         coordinator.handleSingleTap()
-        XCTAssertTrue(tapCalled)
-        XCTAssertFalse(pageChangedCalled)
+        #expect(tapCalled)
+        #expect(!pageChangedCalled)
     }
-    
-    func testAttachAndPageChange() {
+
+    @Test("Attach to PDFView updates page info and detach clears reference")
+    func attachAndPageChange() {
         var currentPage = 0
         var totalPages = 0
-        
+
         let coordinator = PDFKitCoordinator(
             onPageChange: { current, total in
                 currentPage = current
                 totalPages = total
             }
         )
-        
+
         let pdfView = PDFView()
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 200))
         let data = renderer.pdfData { context in
             context.beginPage()
             context.beginPage()
         }
-        let doc = PDFDocument(data: data)
-        pdfView.document = doc
-        
+        pdfView.document = PDFDocument(data: data)
+
         coordinator.attach(to: pdfView)
         coordinator.updatePageInfo()
-        
-        XCTAssertEqual(totalPages, 2)
-        XCTAssertEqual(currentPage, 1)
-        
+
+        #expect(totalPages == 2)
+        #expect(currentPage == 1)
+
         coordinator.detach()
-        XCTAssertNil(coordinator.pdfView)
+        #expect(coordinator.pdfView == nil)
     }
-    
-    func testPageRangeChangeCallback() {
+
+    @Test("Page range change callback reports valid range")
+    func pageRangeChangeCallback() {
         var rangeFirst = 0
         var rangeLast = 0
         var rangeTotal = 0
-        
+
         let coordinator = PDFKitCoordinator(
             onPageRangeChange: { first, last, total in
                 rangeFirst = first
@@ -68,7 +71,7 @@ final class PDFKitCoordinatorTests: XCTestCase {
                 rangeTotal = total
             }
         )
-        
+
         let pdfView = PDFView()
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 200))
         let data = renderer.pdfData { context in
@@ -76,20 +79,20 @@ final class PDFKitCoordinatorTests: XCTestCase {
             context.beginPage()
             context.beginPage()
         }
-        let doc = PDFDocument(data: data)
-        pdfView.document = doc
-        
+        pdfView.document = PDFDocument(data: data)
+
         coordinator.attach(to: pdfView)
         coordinator.updatePageInfo()
-        
-        XCTAssertEqual(rangeTotal, 3)
-        XCTAssertGreaterThanOrEqual(rangeFirst, 1)
-        XCTAssertGreaterThanOrEqual(rangeLast, rangeFirst)
-        
+
+        #expect(rangeTotal == 3)
+        #expect(rangeFirst >= 1)
+        #expect(rangeLast >= rangeFirst)
+
         coordinator.detach()
     }
-    
-    func testNavigationMethods() {
+
+    @Test("Navigation methods execute safely")
+    func navigationMethods() {
         let coordinator = PDFKitCoordinator(isBookMode: true)
         let pdfView = PDFView()
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 200))
@@ -98,21 +101,19 @@ final class PDFKitCoordinatorTests: XCTestCase {
             context.beginPage()
             context.beginPage()
         }
-        let doc = PDFDocument(data: data)
-        pdfView.document = doc
+        pdfView.document = PDFDocument(data: data)
         coordinator.attach(to: pdfView)
-        
+
         coordinator.goToPage(index: 1)
-        XCTAssertNotNil(coordinator.pdfView)
-        
+        #expect(coordinator.pdfView != nil)
+
         coordinator.goToNext()
         coordinator.goToPrevious()
-        
         coordinator.updateScrollState()
-        
+
         let pan = UIPanGestureRecognizer()
         coordinator.handlePanGesture(pan)
-        
+
         coordinator.detach()
     }
 }

@@ -589,8 +589,7 @@ extension StorageLocationManager {
                 }
 
                 let diskKey = MediaCacheManager.shared.thumbnailKey(for: item)
-                if self.memoryCachedThumbnail(for: item, maxDimension: MediaCacheManager.standardThumbnailDimension) != nil
-                    || MediaCacheManager.shared.hasThumbnail(for: diskKey) {
+                if await self.isThumbnailCached(for: item, diskKey: diskKey) {
                     #if DEBUG
                     skippedCount += 1
                     #endif
@@ -605,8 +604,7 @@ extension StorageLocationManager {
                     return
                 }
 
-                if self.memoryCachedThumbnail(for: item, maxDimension: MediaCacheManager.standardThumbnailDimension) != nil
-                    || MediaCacheManager.shared.hasThumbnail(for: diskKey) {
+                if await self.isThumbnailCached(for: item, diskKey: diskKey) {
                     #if DEBUG
                     skippedCount += 1
                     #endif
@@ -628,6 +626,17 @@ extension StorageLocationManager {
             logi("[BGThumb] finished processed=\(processedCount) skipped=\(skippedCount) total=\(items.count)")
             #endif
         }
+    }
+
+    private func isThumbnailCached(for item: MediaItem, diskKey: String) async -> Bool {
+        if memoryCachedThumbnail(for: item, maxDimension: MediaCacheManager.standardThumbnailDimension) != nil {
+            return true
+        }
+        guard !Task.isCancelled else { return false }
+        return await Task.detached(priority: .utility) {
+            guard !Task.isCancelled else { return false }
+            return MediaCacheManager.shared.hasThumbnail(for: diskKey)
+        }.value
     }
 
     /// Purges all cached thumbnails and downloads from both RAM and disk caches.

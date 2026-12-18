@@ -91,27 +91,19 @@ public final class AudioNowPlayingCoordinator {
     }
 
     /// Updates Lock Screen and Control Center Now Playing metadata.
-    public func updateNowPlaying(
-        title: String,
-        artist: String?,
-        duration: Double,
-        elapsed: Double,
-        rate: Float,
-        isPlaying: Bool,
-        artworkImage: UIImage?
-    ) {
+    public func updateNowPlaying(_ metadata: AudioNowPlayingMetadata) {
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: title,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(rate) : 0.0,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: max(0, elapsed)
+            MPMediaItemPropertyTitle: metadata.title,
+            MPNowPlayingInfoPropertyPlaybackRate: metadata.isPlaying ? Double(metadata.rate) : 0.0,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: max(0, metadata.elapsed)
         ]
-        if let artist, !artist.isEmpty {
+        if let artist = metadata.artist, !artist.isEmpty {
             info[MPMediaItemPropertyArtist] = artist
         }
-        if duration.isFinite && duration > 0 {
-            info[MPMediaItemPropertyPlaybackDuration] = duration
+        if metadata.duration.isFinite && metadata.duration > 0 {
+            info[MPMediaItemPropertyPlaybackDuration] = metadata.duration
         }
-        if let artworkImage {
+        if let artworkImage = metadata.artworkImage {
             info[MPMediaItemPropertyArtwork] = Self.makeArtwork(for: artworkImage)
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info

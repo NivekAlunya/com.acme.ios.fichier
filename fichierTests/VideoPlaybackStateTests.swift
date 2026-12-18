@@ -3,71 +3,77 @@
 //  fichier
 //
 
-#if DEBUG && canImport(XCTest)
-import XCTest
+#if DEBUG
+import Testing
 import FichierKit
 @testable import Fichier
 
+@Suite("VideoPlaybackState Tests")
 @MainActor
-final class VideoPlaybackStateTests: XCTestCase {
-    func testPlaybackStateEquality() {
-        XCTAssertEqual(PlayerPlaybackState.idle, PlayerPlaybackState.idle)
-        XCTAssertEqual(PlayerPlaybackState.buffering, PlayerPlaybackState.buffering)
-        XCTAssertEqual(PlayerPlaybackState.playing, PlayerPlaybackState.playing)
-        XCTAssertEqual(PlayerPlaybackState.paused, PlayerPlaybackState.paused)
-        XCTAssertEqual(PlayerPlaybackState.loading, PlayerPlaybackState.loading)
-        XCTAssertEqual(PlayerPlaybackState.failed("error"), PlayerPlaybackState.failed("error"))
-        
-        XCTAssertNotEqual(PlayerPlaybackState.idle, PlayerPlaybackState.playing)
-        XCTAssertNotEqual(PlayerPlaybackState.failed("error 1"), PlayerPlaybackState.failed("error 2"))
+struct VideoPlaybackStateTests {
+
+    @Test("PlayerPlaybackState equality")
+    func playbackStateEquality() {
+        #expect(PlayerPlaybackState.idle == PlayerPlaybackState.idle)
+        #expect(PlayerPlaybackState.buffering == PlayerPlaybackState.buffering)
+        #expect(PlayerPlaybackState.playing == PlayerPlaybackState.playing)
+        #expect(PlayerPlaybackState.paused == PlayerPlaybackState.paused)
+        #expect(PlayerPlaybackState.loading == PlayerPlaybackState.loading)
+        #expect(PlayerPlaybackState.failed("error") == PlayerPlaybackState.failed("error"))
+
+        #expect(PlayerPlaybackState.idle != PlayerPlaybackState.playing)
+        #expect(PlayerPlaybackState.failed("error 1") != PlayerPlaybackState.failed("error 2"))
     }
-    
-    func testIsPlayingProperty() {
-        XCTAssertTrue(PlayerPlaybackState.playing.isPlaying)
-        XCTAssertFalse(PlayerPlaybackState.idle.isPlaying)
-        XCTAssertFalse(PlayerPlaybackState.loading.isPlaying)
-        XCTAssertFalse(PlayerPlaybackState.buffering.isPlaying)
-        XCTAssertFalse(PlayerPlaybackState.paused.isPlaying)
-        XCTAssertFalse(PlayerPlaybackState.failed("error").isPlaying)
+
+    @Test("isPlaying property reflects active playback only")
+    func isPlayingProperty() {
+        #expect(PlayerPlaybackState.playing.isPlaying)
+        #expect(!PlayerPlaybackState.idle.isPlaying)
+        #expect(!PlayerPlaybackState.loading.isPlaying)
+        #expect(!PlayerPlaybackState.buffering.isPlaying)
+        #expect(!PlayerPlaybackState.paused.isPlaying)
+        #expect(!PlayerPlaybackState.failed("error").isPlaying)
     }
-    
-    func testIsBufferingProperty() {
-        XCTAssertTrue(PlayerPlaybackState.buffering.isBuffering)
-        XCTAssertTrue(PlayerPlaybackState.loading.isBuffering)
-        
-        XCTAssertFalse(PlayerPlaybackState.idle.isBuffering)
-        XCTAssertFalse(PlayerPlaybackState.playing.isBuffering)
-        XCTAssertFalse(PlayerPlaybackState.paused.isBuffering)
-        XCTAssertFalse(PlayerPlaybackState.failed("error").isBuffering)
+
+    @Test("isBuffering property reflects loading and buffering states")
+    func isBufferingProperty() {
+        #expect(PlayerPlaybackState.buffering.isBuffering)
+        #expect(PlayerPlaybackState.loading.isBuffering)
+
+        #expect(!PlayerPlaybackState.idle.isBuffering)
+        #expect(!PlayerPlaybackState.playing.isBuffering)
+        #expect(!PlayerPlaybackState.paused.isBuffering)
+        #expect(!PlayerPlaybackState.failed("error").isBuffering)
     }
-    
-    func testStateTransitionsSimulation() {
+
+    @Test("State machine transitions simulation")
+    func stateTransitionsSimulation() {
         var state: PlayerPlaybackState = .idle
-        XCTAssertEqual(state, .idle)
-        
+        #expect(state == .idle)
+
         state = .loading
-        XCTAssertTrue(state.isBuffering)
-        XCTAssertFalse(state.isPlaying)
-        
+        #expect(state.isBuffering)
+        #expect(!state.isPlaying)
+
         state = .buffering
-        XCTAssertTrue(state.isBuffering)
-        XCTAssertFalse(state.isPlaying)
-        
+        #expect(state.isBuffering)
+        #expect(!state.isPlaying)
+
         state = .playing
-        XCTAssertFalse(state.isBuffering)
-        XCTAssertTrue(state.isPlaying)
-        
+        #expect(!state.isBuffering)
+        #expect(state.isPlaying)
+
         state = .paused
-        XCTAssertFalse(state.isBuffering)
-        XCTAssertFalse(state.isPlaying)
-        
+        #expect(!state.isBuffering)
+        #expect(!state.isPlaying)
+
         state = .failed("Connection lost")
-        XCTAssertFalse(state.isBuffering)
-        XCTAssertFalse(state.isPlaying)
+        #expect(!state.isBuffering)
+        #expect(!state.isPlaying)
         if case .failed(let message) = state {
-            XCTAssertEqual(message, "Connection lost")
+            #expect(message == "Connection lost")
         } else {
-            XCTFail("Expected .failed state")
+            Issue.record("Expected .failed state")
         }
     }
 }
