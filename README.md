@@ -11,7 +11,7 @@ Built with modern **SwiftUI** and structured around **Pure Swift Concurrency**, 
 ### 📡 Network, Storage & Discovery
 - **Unified Location Hub**: Seamlessly browse remote **SMB2/SMB3 shares**, local device folders, **iCloud Drive folders**, and the **Apple Photos Library** from a single unified sidebar (`LocationsSidebarView`) on iOS/iPadOS or top navigation sections (`TVRootMediaBrowserView`) on tvOS.
 - **Bonjour / mDNS Discovery**: Automatically scans the local network for SMB servers (`_smb._tcp`) via Apple's `Network` framework (`SMBHostDiscovery`).
-- **Secure Keychain Storage**: Server hostnames, usernames, and passwords are stored securely in the Keychain (`SMBKeychain` on iOS/iPadOS, `SMBPasswordStore` in `FichierKit` on tvOS).
+- **Secure Keychain Storage**: Server hostnames, usernames, and passwords are stored securely in the Keychain (`SMBPasswordStore` in `FichierKit` across iOS, iPadOS, and tvOS).
 - **Multiple Share & Pre-Save Validation**: Switch between available shares on connected servers with clean lifecycle teardown, and validate credentials and accessible shares before persisting connections.
 
 ### 📁 Browsing & Organization
@@ -22,10 +22,12 @@ Built with modern **SwiftUI** and structured around **Pure Swift Concurrency**, 
 - **Filtering & Sorting**:
   - Filter by **All**, **Photos Only**, **Videos Only**, or **Documents Only**, plus a **Favorites** toggle.
   - Sort by **Name**, **Date Modified**, or **File Size** (ascending / descending); contextual photo and video paging preserves active filter and sort state.
-- **53 Supported Media & Document Formats (`SupportedMediaTypes`)**:
+- **86 Supported Media & Document Formats (`SupportedMediaTypes`)** (`85` on tvOS):
   - **28 Image Formats**: Standard, animated, and high-efficiency formats (`JPEG`, `PNG`, `HEIC`, `HEIF`, `GIF`, `WebP`, `AVIF`, `TIFF`, `BMP`, `ICO`, `JP2`) plus Camera RAW (`CR2`, `CR3`, `NEF`, `ARW`, `DNG`, `ORF`, `RW2`, `PEF`, `RAF`).
   - **4 Native Video Formats**: `MP4`, `MOV`, `M4V`, `3GP`.
   - **20 Extended Video Formats**: `MKV`, `AVI`, `WebM`, `FLV`, `F4V`, `WMV`, `ASF`, `TS`, `M2TS`, `MTS`, `M2V`, `MPG`, `MPEG`, `VOB`, `OGV`, `RM`, `MXF`, `WTV`, `HEVC`, `MJPEG`.
+  - **12 Native Audio Formats**: `MP3`, `M4A`, `AAC`, `WAV`, `AIFF`, `AIF`, `CAF`, `ALAC`, `FLAC`, `MP2`, `AC3`, `EAC3`.
+  - **21 Extended Audio Formats**: `OGG`, `OGA`, `OPUS`, `WMA`, `APE`, `WV`, `MPC`, `SPX`, `AMR`, `MID`, `MIDI`, `MOD`, `XM`, `IT`, `S3M`, `RA`, `DTS`, `TTA`, `MKA`, `DSF`, `DFF`.
   - **1 Document Format (iOS / iPadOS)**: Native `PDF` rendering and inspection.
 - **Multi-Selection & Batch Actions**: Batch AirDrop / Share Sheet export and batch save to Apple Photos (`MediaSelectionBottomBar`).
 - **Favorites**: Persisted local bookmarking for instant access to starred media (`FavoritesManager`).
@@ -58,12 +60,12 @@ Built with modern **SwiftUI** and structured around **Pure Swift Concurrency**, 
 - **Camera Roll Export**: One-tap export to Apple Photos (`PhotoLibrarySaver`) with proper permission handling.
 
 ### 🎬 Video Player & Streaming Engine (Video Player 2.0)
-- **Hybrid Dual-Engine Architecture (`VideoPlayerEngineProtocol`)**: Intelligently routes media based on container and codec while maintaining unified controls and gestures:
-  - **Native Engine (`NativePlayerEngine`)**: Hardware-accelerated Apple `AVPlayer` with `SMBResourceLoaderDelegate` for `.mp4`, `.mov`, `.m4v`, and `.3gp`.
-  - **Extended Engine (`ExtendedPlayerEngine`)**: VideoLAN `VLCKit` (`4.x`) engine decoding open containers (`.mkv`, `.avi`, `.webm`, `.flv`, `.wmv`, `.ts`, `.ogv`, `.rm`, etc.) and non-Apple audio/subtitles (Vorbis, AC-3, DTS, TrueHD, ASS/SSA).
-- **Pure Swift 6 HTTP Loopback Streaming (`SMBStreamingServerActor`)**: Uses Apple's `Network` framework (`NWListener`) on `127.0.0.1` to stream remote SMB byte ranges directly into LibVLC on demand without staging temporary files on disk.
-- **Decoupled State-Machine Architecture**: Built with `@Observable @MainActor` coordinator (`VideoPlayerController`), an explicit `Sendable` playback state machine (`VideoPlaybackState`), a hardened seek coordinator (`VideoSeekCoordinator`), typed stream errors (`SMBStreamError`), and modular single-responsibility views.
-- **Byte-Range On-Demand Streaming**: Custom `AVAssetResourceLoaderDelegate` (`SMBResourceLoaderDelegate`) intercepts AVPlayer byte requests and streams directly from SMB servers over TCP in fast 512KB chunks.
+- **Hybrid Dual-Engine Architecture (`FichierKit.PlayerEngine`)**: Intelligently routes media based on container and codec while maintaining unified controls and gestures:
+  - **Native Engine (`FichierKit.AVPlayerEngine`)**: Hardware-accelerated Apple `AVPlayer` with `SMBAVAssetResourceLoaderDelegate` for `.mp4`, `.mov`, `.m4v`, and `.3gp`.
+  - **Extended Engine (`FichierKit.TVVLCPlayerEngine`)**: VideoLAN `VLCKit` (`4.x`) engine decoding open containers (`.mkv`, `.avi`, `.webm`, `.flv`, `.wmv`, `.ts`, `.ogv`, `.rm`, etc.) and non-Apple audio/subtitles (Vorbis, AC-3, DTS, TrueHD, ASS/SSA).
+- **Pure Swift 6 HTTP Loopback Streaming (`FichierKit.SMBStreamingServer`)**: Uses Apple's `Network` framework (`NWListener`) on `127.0.0.1` to stream remote SMB byte ranges directly into LibVLC on demand without staging temporary files on disk.
+- **Decoupled State-Machine Architecture**: Built with `@Observable @MainActor` coordinator (`VideoPlayerController`), an explicit `Sendable` playback state machine (`FichierKit.PlayerPlaybackState`), a hardened seek coordinator (`VideoSeekCoordinator`), typed stream errors (`SMBStreamError`), and modular single-responsibility views.
+- **Byte-Range On-Demand Streaming**: Custom `AVAssetResourceLoaderDelegate` (`SMBAVAssetResourceLoaderDelegate`) intercepts AVPlayer byte requests and streams directly from SMB servers over TCP in fast 256KB–4MB chunks.
 - **Hardened Seeking & Frame Scrubbing**:
   - Adaptive 0.5s – 1.5s seek tolerance for instant scrub resumption without stalling over SMB.
   - Live preview frame scrubbing with stationary exact-frame debounce (250ms).
@@ -74,7 +76,7 @@ Built with modern **SwiftUI** and structured around **Pure Swift Concurrency**, 
 ### ⚡ Two-Tier Caching System
 - **Thread-Safe Memory Cache (`ThreadSafeMemoryCache`)**: In-memory LRU cache wrapping `NSCache` with `@unchecked Sendable` isolation for immediate UI responsiveness.
 - **Actor-Isolated Disk Cache (`MediaCacheManager`, `MediaDiskCacheActor`)**: Persistent disk cache standardizing on a 560px master thumbnail dimension (`standardThumbnailDimension`), eliminating redundant re-encodings across grid sizes with real-time size reporting, background 300MB FIFO eviction, and one-tap cache purging.
-- **Extended Video Thumbnailing (`VLCMediaThumbnailerActor`, `VLCMediaThumbnailerSession`)**: Serialized `VLCKit` (`VLCMediaThumbnailer`) keyframe extraction over loopback HTTP (`SMBStreamingServerActor`) with watchdog timeouts and concurrency throttling (`VideoThumbnailLimiter`).
+- **Extended Video Thumbnailing (`VLCVideoThumbnailActor`, `VLCVideoThumbnailSession`)**: Serialized `VLCKit` (`VLCMediaThumbnailer`) keyframe extraction over loopback HTTP (`SMBStreamingServer`) with watchdog timeouts and concurrency throttling (`SMBVideoThumbnailLimiter`).
 - **Non-Blocking Thumbnail Failure & Playback Fallback (`MediaThumbnailView`)**: Displays a non-interactive play placeholder on timeout/failure (`allowsHitTesting(false)`) alongside a non-interfering top-leading retry trigger.
 
 ```mermaid
@@ -132,9 +134,9 @@ flowchart LR
 
 The repository adheres to two strict structural principles across both app targets:
 1. **One Definition (`class`, `struct`, `enum`, `actor`, `protocol`) = One File**:
-   - **`fichier` (iOS / iPadOS)**: **107** modular Swift source files + **21** unit test suites (**109** tests) in `fichierTests/`.
-   - **`FichierTV` (tvOS)**: **61** modular Swift source files + **25** Swift files in `FichierTVTests/` (**9** test suites with **42** tests + **16** mocks/stubs/fixtures under `Mocks/`).
-   - **`FichierKit` (Shared SPM Package)**: **64** Swift files (`60` library sources + `4` test/fixture files, **28** tests) located alongside the app at `../library/com.acme.swift.package.FichierKit`.
+   - **`fichier` (iOS / iPadOS)**: **130** modular Swift source files + **46** test/mock files (**246** tests: **157** XCTest + **89** Swift Testing) in `fichierTests/`.
+   - **`FichierTV` (tvOS)**: **79** modular Swift source files + **31** test/mock files (**67** tests: **4** XCTest + **63** Swift Testing) in `FichierTVTests/`.
+   - **`FichierKit` (Shared SPM Package)**: **179** Swift files (**137** library sources + **42** test/mock/fixture files, **193** Swift Testing `@Test` cases) located alongside the app at `../library/com.acme.swift.package.FichierKit`.
 2. **Pure Swift Concurrency**: Built on modern Swift concurrency (`actor`, `async/await`, `Task`, `@MainActor`, `Sendable`) with zero legacy locks (`NSLock`, `pthread_mutex`, `os_unfair_lock`, `DispatchSemaphore`) and minimal `Sendable` isolation bridges where Apple's C/Obj-C frameworks require dispatch queues.
 
 ### Multi-Target Workspace Architecture
@@ -142,8 +144,8 @@ The repository adheres to two strict structural principles across both app targe
 ```mermaid
 flowchart TD
     subgraph AppTargets["Xcode Targets (fichier.xcodeproj)"]
-        IOS["fichier (iOS / iPadOS 26.6+)<br/>107 app files • 21 test files"]
-        TV["FichierTV (tvOS 18.0+)<br/>61 app files • 25 test & mock files"]
+        IOS["fichier (iOS / iPadOS 26.6+)<br/>130 app files • 46 test/mock files"]
+        TV["FichierTV (tvOS 18.0+)<br/>79 app files • 31 test/mock files"]
     end
 
     subgraph Packages["Swift Package Dependencies"]
@@ -152,6 +154,7 @@ flowchart TD
         VLC["VLCKit (4.0.0-a25)<br/>VideoLAN LibVLC"]
     end
 
+    IOS --> KIT
     IOS --> SMB
     IOS --> VLC
     TV --> KIT
@@ -176,7 +179,7 @@ com.acme.ios.fichier/
 │   │   └── Package.resolved                        # Pinned AMSMB2 & VLCKit (4.0.0-a25) dependencies
 │   └── xcshareddata/xcschemes/                     # Shared Xcode schemes (fichier, fichierTests, FichierTV)
 │
-├── fichier/                                        # iOS & iPadOS application target (107 Swift files)
+├── fichier/                                        # iOS & iPadOS application target (130 Swift files)
 │   ├── MyApp.swift                                 # Application entry point (@main)
 │   ├── Assets.xcassets/                            # Accent colors and asset catalog
 │   ├── fichier.icon/                               # Modern layered Xcode app icon
