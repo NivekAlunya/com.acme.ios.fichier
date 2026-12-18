@@ -7,12 +7,15 @@
 import SwiftUI
 import AVKit
 import FichierKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// PiP-style corner-dockable floating mini player displaying live video with auto-hiding overlay controls
 /// (expand, favorite, close, play/pause, and interactive scrub bar).
 struct FloatingMiniPlayerView: View {
     var controller: VideoPlayerController
-    let containerGeometry: MiniPlayerContainerGeometry
+    let containerSize: CGSize
     @Binding var corner: MiniPlayerCorner
     let onExpand: () -> Void
     let onClose: () -> Void
@@ -59,7 +62,7 @@ struct FloatingMiniPlayerView: View {
     }
 
     var body: some View {
-        let restOrigin = originPoint(for: corner)
+        let restOrigin = originPoint(for: corner, in: containerSize)
         miniPlayerCard(restOrigin: restOrigin)
             .offset(
                 x: restOrigin.x + dragOffset.width,
@@ -92,7 +95,7 @@ struct FloatingMiniPlayerView: View {
                 .onTapGesture {
                     toggleControlsVisibility()
                 }
-                .gesture(cornerDragGesture(restOrigin: restOrigin))
+                .gesture(cornerDragGesture(in: containerSize, restOrigin: restOrigin))
 
             if showControls {
                 controlsOverlay
@@ -276,13 +279,23 @@ struct FloatingMiniPlayerView: View {
         .frame(height: 18)
     }
 
-    private func originPoint(for corner: MiniPlayerCorner) -> CGPoint {
+    private var windowSafeAreaInsets: UIEdgeInsets {
+        #if canImport(UIKit) && !os(tvOS)
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let keyWindow = scenes.flatMap(\.windows).first(where: \.isKeyWindow)
+        return keyWindow?.safeAreaInsets ?? .zero
+        #else
+        return .zero
+        #endif
+    }
+
+    private func originPoint(for corner: MiniPlayerCorner, in containerSize: CGSize) -> CGPoint {
         let inset: CGFloat = 14
-        let safe = containerGeometry.safeAreaInsets
-        let minX = safe.leading + inset
-        let maxX = max(minX, containerGeometry.size.width - safe.trailing - inset - cardSize.width)
+        let safe = windowSafeAreaInsets
+        let minX = safe.left + inset
+        let maxX = max(minX, containerSize.width - safe.right - inset - cardSize.width)
         let minY = safe.top + inset
-        let maxY = max(minY, containerGeometry.size.height - safe.bottom - inset - cardSize.height)
+        let maxY = max(minY, containerSize.height - safe.bottom - inset - cardSize.height)
 
         switch corner {
         case .topLeading: return CGPoint(x: minX, y: minY)
@@ -292,7 +305,7 @@ struct FloatingMiniPlayerView: View {
         }
     }
 
-    private func cornerDragGesture(restOrigin: CGPoint) -> some Gesture {
+    private func cornerDragGesture(in containerSize: CGSize, restOrigin: CGPoint) -> some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .global)
             .onChanged { value in
                 guard livePinchScale == 1.0, !isScrubbing else { return }
@@ -307,8 +320,8 @@ struct FloatingMiniPlayerView: View {
                     x: restOrigin.x + cardSize.width / 2 + value.predictedEndTranslation.width,
                     y: restOrigin.y + cardSize.height / 2 + value.predictedEndTranslation.height
                 )
-                let isLeading = releasedCenter.x < containerGeometry.size.width / 2
-                let isTop = releasedCenter.y < containerGeometry.size.height / 2
+                let isLeading = releasedCenter.x < containerSize.width / 2
+                let isTop = releasedCenter.y < containerSize.height / 2
                 let targetCorner: MiniPlayerCorner
                 switch (isTop, isLeading) {
                 case (true, true): targetCorner = .topLeading
@@ -321,7 +334,7 @@ struct FloatingMiniPlayerView: View {
                     x: restOrigin.x + value.translation.width,
                     y: restOrigin.y + value.translation.height
                 )
-                let targetOrigin = originPoint(for: targetCorner)
+                let targetOrigin = originPoint(for: targetCorner, in: containerSize)
                 corner = targetCorner
                 dragOffset = CGSize(
                     width: currentOrigin.x - targetOrigin.x,

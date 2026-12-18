@@ -12,4 +12,13 @@ enum MiniPlayerCorner: Sendable, Equatable {
     case topTrailing
     case bottomLeading
     case bottomTrailing
+
+    var alignment: Alignment {
+        switch self {
+        case .topLeading: return .topLeading
+        case .topTrailing: return .topTrailing
+        case .bottomLeading: return .bottomLeading
+        case .bottomTrailing: return .bottomTrailing
+        }
+    }
 }
