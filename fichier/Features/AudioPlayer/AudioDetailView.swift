@@ -60,6 +60,10 @@ struct AudioDetailView: View {
                 controller.setupPlayer(for: controller.currentItem)
             }
         }
+        .onChange(of: controller.currentItem.id) { _, _ in
+            isScrubbing = false
+            scrubSeconds = 0
+        }
         .sheet(isPresented: $showQueueSheet) {
             AudioQueueSheetView(controller: controller)
                 .presentationDetents([.medium, .large])
@@ -76,6 +80,8 @@ struct AudioDetailView: View {
                 Image(uiImage: cover)
                     .resizable()
                     .scaledToFill()
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                    .clipped()
                     .ignoresSafeArea()
                     .blur(radius: 60)
                     .opacity(0.45)
@@ -182,6 +188,7 @@ struct AudioDetailView: View {
                     .foregroundStyle(isFavorite ? .pink : .white.opacity(0.85))
                     .frame(width: 40, height: 40)
             }
+            .accessibilityLabel(Text(isFavorite ? .Strings.galleryActionRemoveFromFavorites : .Strings.galleryActionAddToFavorites))
         }
         .frame(maxWidth: 360)
     }
@@ -237,6 +244,7 @@ struct AudioDetailView: View {
                     .foregroundStyle(controller.isShuffled ? Color.pink : Color.white.opacity(0.7))
             }
             .disabled(!controller.hasMultipleTracks)
+            .accessibilityLabel(Text(.Strings.audioPlayerActionShuffle))
 
             Button {
                 controller.previous()
@@ -245,6 +253,7 @@ struct AudioDetailView: View {
                     .font(.title2)
                     .foregroundStyle(.white)
             }
+            .accessibilityLabel(Text(.Strings.commonPrevious))
 
             Button {
                 controller.togglePlayPause()
@@ -265,6 +274,7 @@ struct AudioDetailView: View {
                     }
                 }
             }
+            .accessibilityLabel(Text(controller.playbackState.isPlaying ? .Strings.commonPause : .Strings.commonPlay))
 
             Button {
                 controller.next()
@@ -274,6 +284,7 @@ struct AudioDetailView: View {
                     .foregroundStyle(controller.canGoNext ? Color.white : Color.white.opacity(0.35))
             }
             .disabled(!controller.canGoNext)
+            .accessibilityLabel(Text(.Strings.commonNext))
 
             Button {
                 controller.cycleRepeatMode()
@@ -282,6 +293,7 @@ struct AudioDetailView: View {
                     .font(.title3)
                     .foregroundStyle(controller.repeatMode == .off ? Color.white.opacity(0.7) : Color.pink)
             }
+            .accessibilityLabel(Text(.Strings.audioPlayerActionRepeat))
         }
     }
 
@@ -307,6 +319,7 @@ struct AudioDetailView: View {
                     .padding(.vertical, 6)
                     .background(.ultraThinMaterial, in: Capsule())
             }
+            .accessibilityLabel(Text(.Strings.audioPlayerActionSpeed))
 
             Button {
                 controller.switchEngine()
@@ -317,6 +330,7 @@ struct AudioDetailView: View {
                     .padding(.vertical, 6)
                     .background(.ultraThinMaterial, in: Capsule())
             }
+            .accessibilityLabel(Text(.Strings.audioPlayerActionEngine))
 
             Spacer()
 
@@ -328,6 +342,7 @@ struct AudioDetailView: View {
                     .frame(width: 36, height: 36)
             }
             .disabled(controller.tracks.isEmpty)
+            .accessibilityLabel(Text(.Strings.audioPlayerActionQueue))
         }
         .foregroundStyle(.white.opacity(0.9))
         .frame(maxWidth: 360)

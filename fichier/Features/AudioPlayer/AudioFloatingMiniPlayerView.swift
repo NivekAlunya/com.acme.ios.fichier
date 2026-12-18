@@ -77,6 +77,10 @@ struct AudioFloatingMiniPlayerView: View {
                     controller.setupPlayer(for: controller.currentItem)
                 }
             }
+            .onChange(of: controller.currentItem.id) { _, _ in
+                isScrubbing = false
+                scrubSeconds = 0
+            }
     }
 
     // MARK: - Card Layout

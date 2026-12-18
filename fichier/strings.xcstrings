@@ -30418,6 +30418,23 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "關閉音訊播放器" } }
       }
     },
+    "audio_player_action_engine": {
+      "comment": "Accessibility label for switching the audio playback engine",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Audio-Engine wechseln" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Switch audio engine" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cambiar motor de audio" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Changer le moteur audio" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Cambia motore audio" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "オーディオエンジンを切り替え" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Audio-engine wisselen" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Zmień silnik audio" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Mudar motor de áudio" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "切换音频引擎" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "切換音訊引擎" } }
+      }
+    },
     "audio_player_action_minimize": {
       "comment": "Accessibility label for minimizing the audio player",
       "extractionState": "manual",
@@ -30433,6 +30450,74 @@
         "pt-PT": { "stringUnit": { "state": "translated", "value": "Minimizar leitor de áudio" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "最小化音频播放器" } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "最小化音訊播放器" } }
+      }
+    },
+    "audio_player_action_queue": {
+      "comment": "Accessibility label for opening the audio playback queue",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Wiedergabeliste" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Playback queue" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cola de reproducción" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "File d’attente" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Coda di riproduzione" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "再生キュー" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Afspeelwachtrij" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Kolejka odtwarzania" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Fila de reprodução" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "播放队列" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "播放佇列" } }
+      }
+    },
+    "audio_player_action_repeat": {
+      "comment": "Accessibility label for cycling the repeat mode",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Wiederholungsmodus" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Repeat mode" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Modo de repetición" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Mode de répétition" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Modalità ripetizione" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "リピートモード" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Herhaalmodus" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Tryb powtarzania" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Modo de repetição" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "循环模式" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "循環模式" } }
+      }
+    },
+    "audio_player_action_shuffle": {
+      "comment": "Accessibility label for toggling shuffle mode",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Zufallswiedergabe" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Shuffle" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Aleatorio" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lecture aléatoire" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Riproduzione casuale" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "シャッフル" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Shuffle" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Odtwarzanie losowe" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Reprodução aleatória" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "随机播放" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "隨機播放" } }
+      }
+    },
+    "audio_player_action_speed": {
+      "comment": "Accessibility label for changing playback speed",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Wiedergabegeschwindigkeit" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Playback speed" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Velocidad de reproducción" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Vitesse de lecture" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Velocità di riproduzione" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "再生速度" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Afspeelsnelheid" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Prędkość odtwarzania" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Velocidade de reprodução" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "播放速度" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "播放速度" } }
       }
     },
     "audio_player_error_open_stream": {
