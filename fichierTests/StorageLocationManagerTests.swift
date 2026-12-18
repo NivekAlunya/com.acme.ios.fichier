@@ -3,19 +3,19 @@
 //  fichier
 //
 
-#if DEBUG && canImport(XCTest)
-import XCTest
+#if DEBUG
+import Testing
 import PDFKit
 @testable import Fichier
 
+@Suite("StorageLocationManager Tests")
 @MainActor
-final class StorageLocationManagerTests: XCTestCase {
-    
-    // MARK: - Root Folder Detection
-    
-    func testRootFolderDetectionForSMB() {
+struct StorageLocationManagerTests {
+
+    @Test("Root folder detection for SMB paths")
+    func rootFolderDetectionForSMB() {
         let manager = StorageLocationManager()
-        
+
         let rootSlash = MediaItem(
             locationID: "smb_1",
             name: "Share",
@@ -37,15 +37,16 @@ final class StorageLocationManagerTests: XCTestCase {
             path: "/Vacation",
             isDirectory: true
         )
-        
-        XCTAssertTrue(manager.isRootFolder(rootSlash))
-        XCTAssertTrue(manager.isRootFolder(rootEmpty))
-        XCTAssertFalse(manager.isRootFolder(subfolder))
+
+        #expect(manager.isRootFolder(rootSlash))
+        #expect(manager.isRootFolder(rootEmpty))
+        #expect(!manager.isRootFolder(subfolder))
     }
-    
-    func testRootFolderDetectionForLocalAndPhotos() {
+
+    @Test("Root folder detection for Local and Photos")
+    func rootFolderDetectionForLocalAndPhotos() {
         let manager = StorageLocationManager()
-        
+
         let localURL = URL(fileURLWithPath: "/var/mobile/Containers/Data/Folder")
         let localRoot = MediaItem(
             locationID: "local_1",
@@ -77,18 +78,17 @@ final class StorageLocationManagerTests: XCTestCase {
             path: "album_id_123",
             isDirectory: true
         )
-        
-        XCTAssertTrue(manager.isRootFolder(localRoot))
-        XCTAssertFalse(manager.isRootFolder(localSub))
-        XCTAssertTrue(manager.isRootFolder(photosRoot))
-        XCTAssertFalse(manager.isRootFolder(photosAlbum))
+
+        #expect(manager.isRootFolder(localRoot))
+        #expect(!manager.isRootFolder(localSub))
+        #expect(manager.isRootFolder(photosRoot))
+        #expect(!manager.isRootFolder(photosAlbum))
     }
-    
-    // MARK: - Path Hygiene & Parent Derivation
-    
-    func testDeriveParentFolderForSMBPaths() {
+
+    @Test("Derive parent folder for SMB paths")
+    func deriveParentFolderForSMBPaths() {
         let manager = StorageLocationManager()
-        
+
         let deepItem = MediaItem(
             locationID: "smb_1",
             name: "Level3",
@@ -97,10 +97,10 @@ final class StorageLocationManagerTests: XCTestCase {
             isDirectory: true
         )
         let parent = manager.deriveParentFolder(for: deepItem)
-        XCTAssertNotNil(parent)
-        XCTAssertEqual(parent?.name, "Level2")
-        XCTAssertEqual(parent?.path, "/Level1/Level2")
-        
+        #expect(parent != nil)
+        #expect(parent?.name == "Level2")
+        #expect(parent?.path == "/Level1/Level2")
+
         let midItem = MediaItem(
             locationID: "smb_1",
             name: "Level1",
@@ -109,15 +109,15 @@ final class StorageLocationManagerTests: XCTestCase {
             isDirectory: true
         )
         let rootParent = manager.deriveParentFolder(for: midItem)
-        XCTAssertNotNil(rootParent)
-        XCTAssertEqual(rootParent?.name, "Share")
-        XCTAssertEqual(rootParent?.path, "/")
+        #expect(rootParent != nil)
+        #expect(rootParent?.name == "Share")
+        #expect(rootParent?.path == "/")
     }
-    
-    func testDeriveParentFolderSanitizesBackslashesAndTraversal() {
+
+    @Test("Derive parent folder sanitizes backslashes and traversal")
+    func deriveParentFolderSanitizesBackslashesAndTraversal() {
         let manager = StorageLocationManager()
-        
-        // Windows-style backslashes and redundant separators
+
         let windowsItem = MediaItem(
             locationID: "smb_1",
             name: "SubFolder",
@@ -126,11 +126,10 @@ final class StorageLocationManagerTests: XCTestCase {
             isDirectory: true
         )
         let parent = manager.deriveParentFolder(for: windowsItem)
-        XCTAssertNotNil(parent)
-        XCTAssertEqual(parent?.name, "Folder")
-        XCTAssertEqual(parent?.path, "/Folder")
-        
-        // Path with traversal components ignored
+        #expect(parent != nil)
+        #expect(parent?.name == "Folder")
+        #expect(parent?.path == "/Folder")
+
         let traversalItem = MediaItem(
             locationID: "smb_1",
             name: "Target",
@@ -139,15 +138,14 @@ final class StorageLocationManagerTests: XCTestCase {
             isDirectory: true
         )
         let safeParent = manager.deriveParentFolder(for: traversalItem)
-        XCTAssertNotNil(safeParent)
-        XCTAssertEqual(safeParent?.path, "/Folder/Folder")
+        #expect(safeParent != nil)
+        #expect(safeParent?.path == "/Folder/Folder")
     }
-    
-    // MARK: - Cached Parent Folder Lookup
-    
-    func testCachedParentFolderUpdatesOnSelectedFolderChange() {
+
+    @Test("Cached parent folder updates on selectedFolder change")
+    func cachedParentFolderUpdatesOnSelectedFolderChange() {
         let manager = StorageLocationManager()
-        
+
         let root = MediaItem(
             locationID: "smb_1",
             name: "Share",
@@ -162,19 +160,18 @@ final class StorageLocationManagerTests: XCTestCase {
             path: "/Photos",
             isDirectory: true
         )
-        
+
         manager.folderTree = [root]
         manager.selectedFolder = root
-        XCTAssertNil(manager.parentFolder, "Root folder must not have a parent folder")
-        
+        #expect(manager.parentFolder == nil)
+
         manager.selectedFolder = sub
-        XCTAssertNotNil(manager.parentFolder, "Subfolder must resolve parent folder")
-        XCTAssertEqual(manager.parentFolder?.name, "Share")
+        #expect(manager.parentFolder != nil)
+        #expect(manager.parentFolder?.name == "Share")
     }
-    
-    // MARK: - PDF Thumbnail & Version Observation Tests
-    
-    func testThumbnailVersionsIncrementOnUpgrade() async {
+
+    @Test("Upgrading PDF thumbnail increments observable version token")
+    func thumbnailVersionsIncrementOnUpgrade() async throws {
         let manager = StorageLocationManager()
         let item = MediaItem(
             locationID: "smb_1",
@@ -183,32 +180,28 @@ final class StorageLocationManagerTests: XCTestCase {
             path: "/Doc.pdf",
             isDirectory: false
         )
-        
+
         let initialVersion = manager.thumbnailVersions[item.id] ?? 0
-        
-        // Generate valid PDF document
+
         let pdfData = NSMutableData()
-        guard let consumer = CGDataConsumer(data: pdfData as CFMutableData) else { return }
+        let consumer = try #require(CGDataConsumer(data: pdfData as CFMutableData))
         var mediaBox = CGRect(x: 0, y: 0, width: 200, height: 200)
-        guard let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else { return }
+        let context = try #require(CGContext(consumer: consumer, mediaBox: &mediaBox, nil))
         context.beginPage(mediaBox: &mediaBox)
         context.setFillColor(UIColor.blue.cgColor)
         context.fill(CGRect(x: 10, y: 10, width: 100, height: 100))
         context.endPage()
         context.closePDF()
-        
-        guard let doc = PDFDocument(data: pdfData as Data) else {
-            XCTFail("Failed to build PDFDocument")
-            return
-        }
-        
+
+        let doc = try #require(PDFDocument(data: pdfData as Data))
         await manager.upgradePDFThumbnail(for: item, from: doc)
-        
+
         let updatedVersion = manager.thumbnailVersions[item.id] ?? 0
-        XCTAssertEqual(updatedVersion, initialVersion + 1, "Upgrading a PDF thumbnail must increment its observable version token")
+        #expect(updatedVersion == initialVersion + 1)
     }
-    
-    func testInvalidateCurrentFolderThumbnailsUpdatesVersions() async {
+
+    @Test("Invalidating current folder thumbnails increments version tokens")
+    func invalidateCurrentFolderThumbnailsUpdatesVersions() async {
         let manager = StorageLocationManager()
         let item = MediaItem(
             locationID: "smb_1",
@@ -218,15 +211,16 @@ final class StorageLocationManagerTests: XCTestCase {
             isDirectory: false
         )
         manager.pictures = [item]
-        
+
         let initialVersion = manager.thumbnailVersions[item.id] ?? 0
         await manager.invalidateCurrentFolderThumbnails()
-        
+
         let updatedVersion = manager.thumbnailVersions[item.id] ?? 0
-        XCTAssertEqual(updatedVersion, initialVersion + 1, "Invalidating current folder thumbnails must increment thumbnail version tokens")
+        #expect(updatedVersion == initialVersion + 1)
     }
-    
-    func testSelectShareUpdatesState() async {
+
+    @Test("selectShare updates selectedShare and selectedFolder")
+    func selectShareUpdatesState() async {
         let manager = StorageLocationManager()
         let share = MediaItem(
             locationID: "smb_1",
@@ -235,15 +229,16 @@ final class StorageLocationManagerTests: XCTestCase {
             path: "",
             isDirectory: true
         )
-        
+
         await manager.selectShare(share)
-        
-        XCTAssertEqual(manager.selectedShare?.name, "Documents")
-        XCTAssertEqual(manager.selectedShare?.shareName, "Documents")
-        XCTAssertEqual(manager.selectedFolder?.name, "Documents")
+
+        #expect(manager.selectedShare?.name == "Documents")
+        #expect(manager.selectedShare?.shareName == "Documents")
+        #expect(manager.selectedFolder?.name == "Documents")
     }
-    
-    func testSelectAndLoadFolderFallsBackToRootShareWhenTreeEmpty() async {
+
+    @Test("selectAndLoadFolder falls back to root share when tree is empty")
+    func selectAndLoadFolderFallsBackToRootShareWhenTreeEmpty() async {
         let manager = StorageLocationManager()
         let smbLoc = StorageLocation(
             id: "smb_server_1",
@@ -253,7 +248,7 @@ final class StorageLocationManagerTests: XCTestCase {
         )
         manager.currentLocation = smbLoc
         manager.folderTree = []
-        
+
         let rootShare = MediaItem(
             locationID: "smb_server_1",
             name: "Media",
@@ -261,14 +256,15 @@ final class StorageLocationManagerTests: XCTestCase {
             path: "",
             isDirectory: true
         )
-        
+
         await manager.selectAndLoadFolder(rootShare)
-        
-        XCTAssertEqual(manager.selectedShare?.name, "Media")
-        XCTAssertEqual(manager.selectedShare?.shareName, "Media")
+
+        #expect(manager.selectedShare?.name == "Media")
+        #expect(manager.selectedShare?.shareName == "Media")
     }
-    
-    func testSelectAndLoadFolderSynthesizesRootShareForSubfolderWhenTreeEmpty() async {
+
+    @Test("selectAndLoadFolder synthesizes root share for subfolder when tree is empty")
+    func selectAndLoadFolderSynthesizesRootShareForSubfolderWhenTreeEmpty() async {
         let manager = StorageLocationManager()
         let smbLoc = StorageLocation(
             id: "smb_server_1",
@@ -278,7 +274,7 @@ final class StorageLocationManagerTests: XCTestCase {
         )
         manager.currentLocation = smbLoc
         manager.folderTree = []
-        
+
         let subfolder = MediaItem(
             locationID: "smb_server_1",
             name: "Photos",
@@ -286,36 +282,37 @@ final class StorageLocationManagerTests: XCTestCase {
             path: "/Photos",
             isDirectory: true
         )
-        
+
         await manager.selectAndLoadFolder(subfolder)
-        
-        XCTAssertEqual(manager.selectedShare?.name, "Media")
-        XCTAssertEqual(manager.selectedShare?.shareName, "Media")
-        XCTAssertEqual(manager.selectedShare?.path, "")
+
+        #expect(manager.selectedShare?.name == "Media")
+        #expect(manager.selectedShare?.shareName == "Media")
+        #expect(manager.selectedShare?.path == "")
     }
 
-    func testConnectionStateTransitionsAndDisconnect() async {
+    @Test("Connection state transitions and disconnect reset state")
+    func connectionStateTransitionsAndDisconnect() async {
         let manager = StorageLocationManager()
-        XCTAssertEqual(manager.connectionState, .idle)
-        XCTAssertFalse(manager.isConnected)
-        XCTAssertFalse(manager.isLoading)
+        #expect(manager.connectionState == .idle)
+        #expect(!manager.isConnected)
+        #expect(!manager.isLoading)
 
         manager.connectionState = .connecting
-        XCTAssertTrue(manager.isLoading)
-        XCTAssertFalse(manager.isConnected)
+        #expect(manager.isLoading)
+        #expect(!manager.isConnected)
 
         manager.connectionState = .connected
-        XCTAssertTrue(manager.isConnected)
-        XCTAssertFalse(manager.isLoading)
+        #expect(manager.isConnected)
+        #expect(!manager.isLoading)
 
         manager.connectionState = .failed("Network timeout")
-        XCTAssertFalse(manager.isConnected)
-        XCTAssertEqual(manager.errorMessage, "Network timeout")
+        #expect(!manager.isConnected)
+        #expect(manager.errorMessage == "Network timeout")
 
         await manager.disconnect()
-        XCTAssertEqual(manager.connectionState, .idle)
-        XCTAssertFalse(manager.isConnected)
-        XCTAssertNil(manager.errorMessage)
+        #expect(manager.connectionState == .idle)
+        #expect(!manager.isConnected)
+        #expect(manager.errorMessage == nil)
     }
 }
 #endif

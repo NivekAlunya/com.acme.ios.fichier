@@ -2,15 +2,18 @@
 //  ThumbnailReviewRegressionTests.swift
 //  fichierTests
 //
-//
 
-import XCTest
+#if DEBUG
+import Testing
+import UIKit
 import FichierKit
 @testable import Fichier
 
-final class ThumbnailReviewRegressionTests: XCTestCase {
+@Suite("ThumbnailReviewRegression Tests", .serialized)
+struct ThumbnailReviewRegressionTests {
 
-    func testThumbnailCacheSubPathAndLegacyV7Cleanup() async {
+    @Test("Thumbnail cache subPath and invalidation")
+    func thumbnailCacheSubPathAndLegacyV7Cleanup() async {
         let manager = MediaCacheManager.shared
         let item = MediaItem(
             locationID: "test_loc",
@@ -21,19 +24,19 @@ final class ThumbnailReviewRegressionTests: XCTestCase {
         )
 
         #if DEBUG
-        XCTAssertEqual(
-            MediaCacheManager.thumbnailCacheSubPath(for: item.path, isVideo: true),
-            "/videos/clip.mp4_vidstream_v14"
+        #expect(
+            MediaCacheManager.thumbnailCacheSubPath(for: item.path, isVideo: true)
+                == "/videos/clip.mp4_vidstream_v14"
         )
         #else
-        XCTAssertEqual(
-            MediaCacheManager.thumbnailCacheSubPath(for: item.path, isVideo: true),
-            "/videos/clip.mp4"
+        #expect(
+            MediaCacheManager.thumbnailCacheSubPath(for: item.path, isVideo: true)
+                == "/videos/clip.mp4"
         )
         #endif
-        XCTAssertEqual(
-            MediaCacheManager.thumbnailCacheSubPath(for: "/photos/pic.jpg", isVideo: false),
-            "/photos/pic.jpg"
+        #expect(
+            MediaCacheManager.thumbnailCacheSubPath(for: "/photos/pic.jpg", isVideo: false)
+                == "/photos/pic.jpg"
         )
 
         let currentKey = manager.thumbnailKey(for: item)
@@ -42,13 +45,14 @@ final class ThumbnailReviewRegressionTests: XCTestCase {
             ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
         }
         manager.saveThumbnail(sampleImage, for: currentKey)
-        XCTAssertTrue(manager.hasThumbnail(for: currentKey))
+        #expect(manager.hasThumbnail(for: currentKey))
 
         await manager.invalidateThumbnailCache(for: [item])
-        XCTAssertFalse(manager.hasThumbnail(for: currentKey))
+        #expect(!manager.hasThumbnail(for: currentKey))
     }
 
-    func testMigrateThumbnailCacheUsesCanonicalSubPath() async {
+    @Test("Migrate thumbnail cache uses canonical subPath")
+    func migrateThumbnailCacheUsesCanonicalSubPath() async {
         let manager = MediaCacheManager.shared
         let source = MediaItem(
             locationID: "test_loc",
@@ -74,13 +78,14 @@ final class ThumbnailReviewRegressionTests: XCTestCase {
         manager.saveThumbnail(sampleImage, for: sourceKey)
         await manager.migrateThumbnailCache(from: source, to: destination)
 
-        XCTAssertFalse(manager.hasThumbnail(for: sourceKey))
-        XCTAssertTrue(manager.hasThumbnail(for: destKey))
+        #expect(!manager.hasThumbnail(for: sourceKey))
+        #expect(manager.hasThumbnail(for: destKey))
 
         await manager.invalidateThumbnailCache(for: [destination])
     }
 
-    func testMediaItemPhotoSubtypePreservationAcrossConversions() {
+    @Test("MediaItem preserves photoSubtype across conversions")
+    func mediaItemPhotoSubtypePreservationAcrossConversions() {
         let sourceItem = MediaSourceItem(
             id: "smb_item_1",
             name: "burst.webp",
@@ -92,13 +97,14 @@ final class ThumbnailReviewRegressionTests: XCTestCase {
         )
 
         let mediaItem = MediaItem(sourceItem: sourceItem, locationID: "loc_1", rootName: "share")
-        XCTAssertEqual(mediaItem.photoSubtype, PhotoSubtype.animated)
-        XCTAssertEqual(mediaItem.withSize(2048).photoSubtype, PhotoSubtype.animated)
-        XCTAssertEqual(mediaItem.asMediaSourceItem.photoSubtype, PhotoSubtype.animated)
+        #expect(mediaItem.photoSubtype == PhotoSubtype.animated)
+        #expect(mediaItem.withSize(2048).photoSubtype == PhotoSubtype.animated)
+        #expect(mediaItem.asMediaSourceItem.photoSubtype == PhotoSubtype.animated)
     }
 
+    @Test("StorageLocationManager cachedThumbnail hits disk without network")
     @MainActor
-    func testStorageLocationManagerCachedThumbnailHitsDiskWithoutNetwork() async {
+    func storageLocationManagerCachedThumbnailHitsDiskWithoutNetwork() async {
         let storageManager = StorageLocationManager()
         let item = MediaItem(
             locationID: "test_cache_only",
@@ -110,7 +116,7 @@ final class ThumbnailReviewRegressionTests: XCTestCase {
 
         await MediaCacheManager.shared.invalidateThumbnailCache(for: [item])
         let missing = await storageManager.cachedThumbnail(for: item)
-        XCTAssertNil(missing)
+        #expect(missing == nil)
 
         let diskKey = MediaCacheManager.shared.thumbnailKey(for: item)
         let sampleImage = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).image { ctx in
@@ -119,8 +125,9 @@ final class ThumbnailReviewRegressionTests: XCTestCase {
         await MediaCacheManager.shared.saveThumbnailAsync(sampleImage, for: diskKey)
 
         let cached = await storageManager.cachedThumbnail(for: item)
-        XCTAssertNotNil(cached)
+        #expect(cached != nil)
 
         await MediaCacheManager.shared.invalidateThumbnailCache(for: [item])
     }
 }
+#endif

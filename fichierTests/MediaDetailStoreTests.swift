@@ -2,68 +2,67 @@
 //  MediaDetailStoreTests.swift
 //  fichierTests
 //
-//
 
-#if DEBUG && canImport(XCTest)
-import XCTest
+#if DEBUG
+import Testing
 import FichierKit
 @testable import Fichier
 
+@Suite("MediaDetailStore iOS Tests", .serialized)
 @MainActor
-final class MediaDetailStoreTests: XCTestCase {
+struct MediaDetailStoreTests {
 
-    override func setUp() async throws {
-        try await super.setUp()
+    init() {
         MediaDetailStore.shared.clearCache()
     }
 
-    override func tearDown() async throws {
-        MediaDetailStore.shared.clearCache()
-        try await super.tearDown()
+    @Test("Duration formatting handles edge cases and hours")
+    func durationFormatting() {
+        #expect(MediaFormatHelper.formatDuration(0) == "")
+        #expect(MediaFormatHelper.formatDuration(-15) == "")
+        #expect(MediaFormatHelper.formatDuration(Double.nan) == "")
+        #expect(MediaFormatHelper.formatDuration(Double.infinity) == "")
+
+        #expect(MediaFormatHelper.formatDuration(12) == "00:12")
+        #expect(MediaFormatHelper.formatDuration(165) == "02:45")
+        #expect(MediaFormatHelper.formatDuration(3600) == "1:00:00")
+        #expect(MediaFormatHelper.formatDuration(4530) == "1:15:30")
+        #expect(MediaFormatHelper.formatDuration(Double.greatestFiniteMagnitude) == "")
+        #expect(MediaFormatHelper.formatDuration(Double(Int.max) * 2) == "")
     }
 
-    func testDurationFormatting() {
-        XCTAssertEqual(MediaFormatHelper.formatDuration(0), "")
-        XCTAssertEqual(MediaFormatHelper.formatDuration(-15), "")
-        XCTAssertEqual(MediaFormatHelper.formatDuration(Double.nan), "")
-        XCTAssertEqual(MediaFormatHelper.formatDuration(Double.infinity), "")
-
-        XCTAssertEqual(MediaFormatHelper.formatDuration(12), "00:12")
-        XCTAssertEqual(MediaFormatHelper.formatDuration(165), "02:45")
-        XCTAssertEqual(MediaFormatHelper.formatDuration(3600), "1:00:00")
-        XCTAssertEqual(MediaFormatHelper.formatDuration(4530), "1:15:30")
-        XCTAssertEqual(MediaFormatHelper.formatDuration(Double.greatestFiniteMagnitude), "")
-        XCTAssertEqual(MediaFormatHelper.formatDuration(Double(Int.max) * 2), "")
+    @Test("Dimensions formatting validates positive values")
+    func dimensionsFormatting() {
+        #expect(MediaFormatHelper.formatDimensions(width: 0, height: 0) == "")
+        #expect(MediaFormatHelper.formatDimensions(width: -100, height: 200) == "")
+        #expect(MediaFormatHelper.formatDimensions(width: 1920, height: 1080) == "1920 × 1080")
+        #expect(MediaFormatHelper.formatDimensions(width: 3840, height: 2160) == "3840 × 2160")
     }
 
-    func testDimensionsFormatting() {
-        XCTAssertEqual(MediaFormatHelper.formatDimensions(width: 0, height: 0), "")
-        XCTAssertEqual(MediaFormatHelper.formatDimensions(width: -100, height: 200), "")
-        XCTAssertEqual(MediaFormatHelper.formatDimensions(width: 1920, height: 1080), "1920 × 1080")
-        XCTAssertEqual(MediaFormatHelper.formatDimensions(width: 3840, height: 2160), "3840 × 2160")
+    @Test("Page count formatting singular and plural")
+    func pageCountFormatting() {
+        #expect(MediaFormatHelper.formatPageCount(0) == "")
+        #expect(MediaFormatHelper.formatPageCount(-1) == "")
+        #expect(MediaFormatHelper.formatPageCount(1) == "1 page")
+        #expect(MediaFormatHelper.formatPageCount(12) == "12 pages")
     }
 
-    func testPageCountFormatting() {
-        XCTAssertEqual(MediaFormatHelper.formatPageCount(0), "")
-        XCTAssertEqual(MediaFormatHelper.formatPageCount(-1), "")
-        XCTAssertEqual(MediaFormatHelper.formatPageCount(1), "1 page")
-        XCTAssertEqual(MediaFormatHelper.formatPageCount(12), "12 pages")
-    }
-
-    func testMediaDetailStoreCacheAndRegistration() {
+    @Test("MediaDetailStore cache registration and clearing")
+    func mediaDetailStoreCacheAndRegistration() {
         let store = MediaDetailStore.shared
         let itemID = "item-img-99"
 
-        XCTAssertNil(store.cachedDetail(for: itemID))
+        #expect(store.cachedDetail(for: itemID) == nil)
 
         store.registerDetail("3840 × 2160", for: itemID)
-        XCTAssertEqual(store.cachedDetail(for: itemID), "3840 × 2160")
+        #expect(store.cachedDetail(for: itemID) == "3840 × 2160")
 
         store.clearCache()
-        XCTAssertNil(store.cachedDetail(for: itemID))
+        #expect(store.cachedDetail(for: itemID) == nil)
     }
 
-    func testResolveFolderReturnsNil() async {
+    @Test("resolveDetail returns nil for folders")
+    func resolveFolderReturnsNil() async {
         let store = MediaDetailStore.shared
         let folderItem = MediaSourceItem(
             id: "folder-test",
@@ -73,10 +72,11 @@ final class MediaDetailStoreTests: XCTestCase {
         )
 
         let detail = await store.resolveDetail(for: folderItem)
-        XCTAssertNil(detail)
+        #expect(detail == nil)
     }
 
-    func testResolvePDFReturnsNil() async {
+    @Test("resolveDetail returns nil for PDFs without backing file")
+    func resolvePDFReturnsNil() async {
         let store = MediaDetailStore.shared
         let pdfItem = MediaSourceItem(
             id: "pdf-test",
@@ -86,10 +86,11 @@ final class MediaDetailStoreTests: XCTestCase {
         )
 
         let detail = await store.resolveDetail(for: pdfItem)
-        XCTAssertNil(detail)
+        #expect(detail == nil)
     }
 
-    func testVideoPlaybackStoreRegistersDurationWithDetailStore() {
+    @Test("VideoPlaybackStore registers duration with MediaDetailStore")
+    func videoPlaybackStoreRegistersDurationWithDetailStore() {
         let store = MediaDetailStore.shared
         let videoItem = MediaItem(
             locationID: "smb_1",
@@ -103,10 +104,11 @@ final class MediaDetailStoreTests: XCTestCase {
         VideoPlaybackStore.shared.savePosition(5.0, duration: 165.0, for: videoItem)
 
         let cached = store.cachedDetail(for: videoItem.id)
-        XCTAssertEqual(cached, "02:45")
+        #expect(cached == "02:45")
     }
 
-    func testConcurrentResolutionDeduplication() async {
+    @Test("Concurrent resolution deduplicates in-flight tasks")
+    func concurrentResolutionDeduplication() async {
         let store = MediaDetailStore.shared
         store.clearCache()
 
@@ -122,9 +124,9 @@ final class MediaDetailStoreTests: XCTestCase {
         async let third = store.resolveDetail(for: folderItem)
 
         let (r1, r2, r3) = await (first, second, third)
-        XCTAssertNil(r1)
-        XCTAssertNil(r2)
-        XCTAssertNil(r3)
+        #expect(r1 == nil)
+        #expect(r2 == nil)
+        #expect(r3 == nil)
     }
 }
 #endif

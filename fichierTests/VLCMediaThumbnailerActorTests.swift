@@ -3,20 +3,25 @@
 //  fichier
 //
 
-#if DEBUG && canImport(XCTest)
+#if DEBUG
+import Foundation
 import UIKit
-import XCTest
+import Testing
 import FichierKit
 @testable import Fichier
 
-final class VLCMediaThumbnailerActorTests: XCTestCase {
-    func testSingletonInstanceExists() async {
+@Suite("VLCMediaThumbnailerActor Tests")
+struct VLCMediaThumbnailerActorTests {
+
+    @Test("Singleton instance is reachable")
+    func singletonInstanceExists() async {
         let actor = VLCVideoThumbnailActor.shared
         _ = actor
-        XCTAssertTrue(true, "VLCVideoThumbnailActor singleton must be reachable")
+        #expect(Bool(true))
     }
-    
-    func testNonexistentMediaURLSafelyReturnsNil() async {
+
+    @Test("Nonexistent media URL safely returns nil")
+    func nonexistentMediaURLSafelyReturnsNil() async {
         let nonexistentURL = URL(fileURLWithPath: "/tmp/nonexistent_\(UUID().uuidString).mkv")
         let thumb = await VLCVideoThumbnailActor.shared.generateThumbnail(
             from: nonexistentURL,
@@ -24,10 +29,11 @@ final class VLCMediaThumbnailerActorTests: XCTestCase {
             snapshotPosition: 0.05,
             timeoutSeconds: 0.5
         )
-        XCTAssertNil(thumb, "Thumbnail extraction on nonexistent file must safely return nil")
+        #expect(thumb == nil)
     }
-    
-    func testWatchdogTimeoutReturnsNil() async {
+
+    @Test("Watchdog timeout returns nil without deadlock")
+    func watchdogTimeoutReturnsNil() async {
         let dummyURL = URL(string: "http://127.0.0.1:1/nonexistent.webm") ?? URL(fileURLWithPath: "/")
         let thumb = await VLCVideoThumbnailActor.shared.generateThumbnail(
             from: dummyURL,
@@ -35,10 +41,11 @@ final class VLCMediaThumbnailerActorTests: XCTestCase {
             snapshotPosition: 0.05,
             timeoutSeconds: 0.3
         )
-        XCTAssertNil(thumb, "Thumbnail extraction timeout must safely return nil without deadlock")
+        #expect(thumb == nil)
     }
-    
-    func testConcurrentThumbnailRequestsSerializeSafely() async {
+
+    @Test("Concurrent thumbnail requests serialize safely")
+    func concurrentThumbnailRequestsSerializeSafely() async {
         let dummyURL = URL(string: "http://127.0.0.1:1/nonexistent.webm") ?? URL(fileURLWithPath: "/")
         await withTaskGroup(of: UIImage?.self) { group in
             for _ in 0..<3 {
@@ -52,12 +59,13 @@ final class VLCMediaThumbnailerActorTests: XCTestCase {
                 }
             }
             for await thumb in group {
-                XCTAssertNil(thumb)
+                #expect(thumb == nil)
             }
         }
     }
-    
-    func testGenerateThumbnailWithPreferredTimeSafelyReturnsNilOnNonexistentFile() async {
+
+    @Test("Positive snapshotTimeSeconds on missing file returns nil")
+    func generateThumbnailWithPreferredTimeSafelyReturnsNilOnNonexistentFile() async {
         let nonexistentURL = URL(fileURLWithPath: "/tmp/nonexistent_\(UUID().uuidString).mkv")
         let thumb = await VLCVideoThumbnailActor.shared.generateThumbnail(
             from: nonexistentURL,
@@ -65,10 +73,11 @@ final class VLCMediaThumbnailerActorTests: XCTestCase {
             timeoutSeconds: 0.3,
             snapshotTimeSeconds: 15.0
         )
-        XCTAssertNil(thumb, "Thumbnail extraction with positive snapshotTimeSeconds on missing file must safely return nil")
+        #expect(thumb == nil)
     }
-    
-    func testGenerateThumbnailWithZeroPreferredTimeSafelyReturnsNilOnNonexistentFile() async {
+
+    @Test("Zero snapshotTimeSeconds on missing file returns nil")
+    func generateThumbnailWithZeroPreferredTimeSafelyReturnsNilOnNonexistentFile() async {
         let nonexistentURL = URL(fileURLWithPath: "/tmp/nonexistent_\(UUID().uuidString).mkv")
         let thumb = await VLCVideoThumbnailActor.shared.generateThumbnail(
             from: nonexistentURL,
@@ -76,7 +85,7 @@ final class VLCMediaThumbnailerActorTests: XCTestCase {
             timeoutSeconds: 0.3,
             snapshotTimeSeconds: 0.0
         )
-        XCTAssertNil(thumb, "Thumbnail extraction with zero snapshotTimeSeconds on missing file must safely return nil")
+        #expect(thumb == nil)
     }
 }
 #endif

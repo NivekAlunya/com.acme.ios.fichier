@@ -3,112 +3,109 @@
 //  fichierTests
 //
 
-#if DEBUG && canImport(XCTest)
-import XCTest
+#if DEBUG
+import Foundation
+import Testing
 import FichierKit
 @testable import Fichier
 
+@Suite("StorageLocationPersistenceStore Tests", .serialized)
 @MainActor
-final class StorageLocationPersistenceStoreTests: XCTestCase {
-    
-    private var testDefaults: UserDefaults!
-    private var store: StorageLocationPersistenceStore!
+final class StorageLocationPersistenceStoreTests {
+
+    private let testDefaults: UserDefaults
+    private let store: StorageLocationPersistenceStore
     private let suiteName = "com.acme.ios.fichier.tests.persistence"
-    
-    override func setUp() {
-        super.setUp()
-        testDefaults = UserDefaults(suiteName: suiteName)
-        testDefaults.removePersistentDomain(forName: suiteName)
-        store = StorageLocationPersistenceStore(userDefaults: testDefaults)
+
+    init() {
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        self.testDefaults = defaults
+        self.store = StorageLocationPersistenceStore(userDefaults: defaults)
     }
-    
-    override func tearDown() {
+
+    deinit {
         testDefaults.removePersistentDomain(forName: suiteName)
-        testDefaults = nil
-        store = nil
-        super.tearDown()
     }
-    
-    // MARK: - SMB Connections Tests
-    
-    func testLoadSavedConnectionsEmptyDefaults() {
+
+    @Test("Empty defaults return no saved SMB connections")
+    func loadSavedConnectionsEmptyDefaults() {
         let connections = store.loadSavedConnections()
-        XCTAssertTrue(connections.isEmpty)
+        #expect(connections.isEmpty)
     }
-    
-    func testSaveAndRetrieveSMBConnection() async throws {
-        let initialConnections: [SavedSMBConnection] = []
+
+    @Test("Save, load, and remove SMB connection")
+    func saveAndRetrieveSMBConnection() async throws {
         let updated = try await store.saveValidatedConnection(
             host: "192.168.1.100",
             user: "kevin",
             pass: "secret123",
             hostname: "MacMini",
-            existingConnections: initialConnections
+            existingConnections: []
         )
-        
-        XCTAssertEqual(updated.count, 1)
-        XCTAssertEqual(updated[0].host, "192.168.1.100")
-        XCTAssertEqual(updated[0].username, "kevin")
-        XCTAssertEqual(updated[0].hostname, "MacMini")
-        
+
+        #expect(updated.count == 1)
+        #expect(updated[0].host == "192.168.1.100")
+        #expect(updated[0].username == "kevin")
+        #expect(updated[0].hostname == "MacMini")
+
         let loaded = store.loadSavedConnections()
-        XCTAssertEqual(loaded.count, 1)
-        XCTAssertEqual(loaded[0].id, "kevin@192.168.1.100")
-        
+        #expect(loaded.count == 1)
+        #expect(loaded[0].id == "kevin@192.168.1.100")
+
         let pass = await store.password(for: loaded[0])
-        XCTAssertEqual(pass, "secret123")
-        
-        // Remove connection
+        #expect(pass == "secret123")
+
         let cleaned = await store.removeSavedConnection(loaded[0], from: loaded)
-        XCTAssertTrue(cleaned.isEmpty)
-        XCTAssertTrue(store.loadSavedConnections().isEmpty)
+        #expect(cleaned.isEmpty)
+        #expect(store.loadSavedConnections().isEmpty)
     }
-    
-    func testCorruptedConnectionsDataReturnsEmpty() {
+
+    @Test("Corrupted SMB connections data returns empty array")
+    func corruptedConnectionsDataReturnsEmpty() {
         testDefaults.set(Data([0xFF, 0xFE, 0xFD]), forKey: "SavedSMBServerConnections_v2")
         let connections = store.loadSavedConnections()
-        XCTAssertTrue(connections.isEmpty)
+        #expect(connections.isEmpty)
     }
-    
-    // MARK: - Folder Locations Tests
-    
-    func testLoadSavedFolderLocationsEmptyDefaults() {
+
+    @Test("Empty defaults return no saved folder locations")
+    func loadSavedFolderLocationsEmptyDefaults() {
         let locations = store.loadSavedFolderLocations()
-        XCTAssertTrue(locations.isEmpty)
+        #expect(locations.isEmpty)
     }
-    
-    func testAddAndRemoveFolderLocation() {
+
+    @Test("Add, update bookmark, and remove folder location")
+    func addAndRemoveFolderLocation() {
         let location = SavedFolderLocation(
             id: "folder_1",
             name: "Downloads",
             bookmarkData: Data([0x01, 0x02, 0x03]),
             isICloud: false
         )
-        
+
         let updated = store.addSavedFolderLocation(location, into: [])
-        XCTAssertEqual(updated.count, 1)
-        XCTAssertEqual(updated[0].id, "folder_1")
-        XCTAssertEqual(updated[0].name, "Downloads")
-        
+        #expect(updated.count == 1)
+        #expect(updated[0].id == "folder_1")
+        #expect(updated[0].name == "Downloads")
+
         let loaded = store.loadSavedFolderLocations()
-        XCTAssertEqual(loaded.count, 1)
-        XCTAssertEqual(loaded[0].id, "folder_1")
-        
-        // Update bookmark
+        #expect(loaded.count == 1)
+        #expect(loaded[0].id == "folder_1")
+
         let newBookmark = Data([0x04, 0x05, 0x06])
         let afterUpdate = store.updateBookmarkData(newBookmark, for: location, in: loaded)
-        XCTAssertEqual(afterUpdate[0].bookmarkData, newBookmark)
-        
-        // Remove folder location
+        #expect(afterUpdate[0].bookmarkData == newBookmark)
+
         let cleaned = store.removeSavedFolderLocation(location, from: afterUpdate)
-        XCTAssertTrue(cleaned.isEmpty)
-        XCTAssertTrue(store.loadSavedFolderLocations().isEmpty)
+        #expect(cleaned.isEmpty)
+        #expect(store.loadSavedFolderLocations().isEmpty)
     }
-    
-    func testCorruptedFolderLocationsDataReturnsEmpty() {
+
+    @Test("Corrupted folder locations data returns empty array")
+    func corruptedFolderLocationsDataReturnsEmpty() {
         testDefaults.set(Data([0x12, 0x34, 0x56]), forKey: "SavedFolderLocations_v1")
         let locations = store.loadSavedFolderLocations()
-        XCTAssertTrue(locations.isEmpty)
+        #expect(locations.isEmpty)
     }
 }
 #endif
