@@ -15,7 +15,10 @@ enum MediaFilter: String, CaseIterable, Identifiable {
     
     /// Displays playable video files.
     case videos = "Videos"
-    
+
+    /// Displays playable audio files.
+    case audio = "Audio"
+
     /// Displays PDF document files.
     case documents = "Documents"
     
@@ -28,6 +31,7 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .all: return .Strings.galleryFilterAll
         case .photos: return .Strings.galleryFilterPhotos
         case .videos: return .Strings.galleryFilterVideos
+        case .audio: return .Strings.galleryFilterAudio
         case .documents: return .Strings.galleryFilterDocuments
         }
     }
@@ -38,6 +42,7 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .all: return "photo.on.rectangle.angled"
         case .photos: return "photo"
         case .videos: return "video"
+        case .audio: return "music.note"
         case .documents: return "doc.text.fill"
         }
     }

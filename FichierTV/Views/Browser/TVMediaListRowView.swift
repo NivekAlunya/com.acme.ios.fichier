@@ -111,6 +111,8 @@ public struct TVMediaListRowView: View {
             return "Folder: \(item.name)"
         case .video:
             return "Video: \(item.name), size \(MediaFormatHelper.formatByteCount(item.size))"
+        case .audio:
+            return "Audio: \(item.name), size \(MediaFormatHelper.formatByteCount(item.size))"
         case .image:
             return "Image: \(item.name), size \(MediaFormatHelper.formatByteCount(item.size))"
         }

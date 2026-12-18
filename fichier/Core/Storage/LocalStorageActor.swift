@@ -270,6 +270,8 @@ public actor LocalStorageActor {
                 return thumb
             }
             return nil
+        } else if item.isAudio {
+            return nil
         } else {
             guard let thumb = SMBImageLoader.decodeDownsampledImage(from: url, maxPixelSize: targetDimension) else {
                 return nil

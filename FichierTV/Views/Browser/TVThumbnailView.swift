@@ -65,6 +65,8 @@ public struct TVThumbnailView: View {
             return "folder.fill"
         case .video:
             return "video.fill"
+        case .audio:
+            return "music.note"
         case .image:
             return "photo.fill"
         }

@@ -264,7 +264,7 @@ extension SMBClientActor {
         if item.isVideo {
             return try await fetchVideoURL(for: item, progress: progress)
         }
-        if item.isDocument {
+        if item.isDocument || item.isAudio {
             return try await fetchDocumentURL(for: item, progress: progress)
         }
         let localURL = MediaCacheManager.shared.localDocumentURL(for: item)

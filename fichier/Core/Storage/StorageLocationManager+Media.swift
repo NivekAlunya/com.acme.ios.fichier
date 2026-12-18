@@ -65,6 +65,14 @@ extension StorageLocationManager {
             return nil
         }
 
+        if item.isAudio {
+            return await FolderCoverImageResolver.shared.resolveCoverImage(
+                for: item,
+                in: self,
+                maxDimension: maxDimension
+            )
+        }
+
         if item.localURL != nil {
             return await fetchLocalThumbnail(for: item, maxDimension: maxDimension)
         }

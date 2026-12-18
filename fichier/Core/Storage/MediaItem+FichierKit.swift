@@ -109,6 +109,8 @@ extension MediaItem {
             itemType = .folder
         } else if isVideo {
             itemType = .video
+        } else if isAudio {
+            itemType = .audio
         } else {
             #if !os(tvOS)
             itemType = (isPDF || isDocument) ? .document : .image

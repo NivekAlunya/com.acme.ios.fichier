@@ -242,22 +242,40 @@ nonisolated public struct MediaItem: Identifiable, Hashable, Sendable {
         }
         return false
     }
-    
-    /// Indicates whether the item represents a photo or image format (excluding videos and documents).
-    public var isImage: Bool {
-        !isVideo && !isPDF && !isDocument
+
+    /// Indicates whether the item represents an audio file format.
+    public var isAudio: Bool {
+        let ext = (name as NSString).pathExtension
+        if !ext.isEmpty {
+            return SupportedMediaTypes.isAudio(extension: ext)
+        }
+        let pathExt = (path as NSString).pathExtension
+        if !pathExt.isEmpty {
+            return SupportedMediaTypes.isAudio(extension: pathExt)
+        }
+        if let localURL {
+            return SupportedMediaTypes.isAudio(extension: localURL.pathExtension)
+        }
+        return false
     }
-    
+
+    /// Indicates whether the item represents a photo or image format (excluding videos, audio, and documents).
+    public var isImage: Bool {
+        !isVideo && !isAudio && !isPDF && !isDocument
+    }
+
     /// Numerical kind classification rank for multi-type gallery grouping:
     /// - 0: Images
     /// - 1: Videos
-    /// - 2: Documents and PDFs
-    /// - 3: Other
+    /// - 2: Audio
+    /// - 3: Documents and PDFs
+    /// - 4: Other
     public var kindRank: Int {
         if isImage { return 0 }
         if isVideo { return 1 }
-        if isPDF || isDocument { return 2 }
-        return 3
+        if isAudio { return 2 }
+        if isPDF || isDocument { return 3 }
+        return 4
     }
 
     /// Total pixel count (width * height) resolved from cache or storage metadata.

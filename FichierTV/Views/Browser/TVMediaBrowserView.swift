@@ -483,7 +483,7 @@ public struct TVMediaBrowserView: View {
                 context: viewModel.items,
                 pagination: viewModel.paginationContext
             )
-        case .video:
+        case .video, .audio:
             return .videoPlayer(
                 item: item,
                 context: viewModel.items,

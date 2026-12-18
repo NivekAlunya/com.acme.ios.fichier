@@ -155,6 +155,38 @@ public struct MediaBrowserSplitView: View {
                 navigation.closeVideoPlayer()
             }
         }
+        .fullScreenCover(item: $navigation.activeAudioContext) { context in
+            if let controller = navigation.activeAudioController {
+                AudioDetailView(
+                    controller: controller,
+                    onMinimize: {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                            navigation.minimizeAudioPlayer()
+                        }
+                    },
+                    onClose: {
+                        navigation.closeAudioPlayer()
+                    }
+                )
+                .navigationTransition(.zoom(sourceID: context.item.id, in: viewerTransitionNamespace))
+            }
+        }
+        .onChange(of: navigation.activeAudioContext?.id) { oldID, newID in
+            guard oldID != nil, newID == nil,
+                  navigation.audioPresentationMode == .fullScreen,
+                  let controller = navigation.activeAudioController else {
+                return
+            }
+            let isPlaying = controller.playbackState.isPlaying
+                || (controller.engine?.isPlaying == true)
+            if isPlaying {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                    navigation.audioPresentationMode = .mini
+                }
+            } else {
+                navigation.closeAudioPlayer()
+            }
+        }
         #if !os(tvOS)
         .fullScreenCover(item: $navigation.activePDFContext) { context in
             PDFDetailView(
@@ -189,6 +221,27 @@ public struct MediaBrowserSplitView: View {
                 )
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
                 .zIndex(90)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if navigation.audioPresentationMode == .mini,
+               navigation.activeAudioContext == nil,
+               let controller = navigation.activeAudioController {
+                AudioFloatingMiniPlayerView(
+                    controller: controller,
+                    containerSize: splitViewSize,
+                    corner: $miniPlayerCorner,
+                    onExpand: {
+                        navigation.expandAudioPlayer()
+                    },
+                    onClose: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            navigation.closeAudioPlayer()
+                        }
+                    }
+                )
+                .transition(.scale(scale: 0.85).combined(with: .opacity))
+                .zIndex(89)
             }
         }
         .sheet(item: $navigation.activeSheet) { sheet in
@@ -229,6 +282,14 @@ public struct MediaBrowserSplitView: View {
                 if item.isVideo {
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
                         navigation.presentVideo(
+                            manager: storageManager,
+                            item: item,
+                            contextItems: currentDisplayPictures
+                        )
+                    }
+                } else if item.isAudio {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                        navigation.presentAudio(
                             manager: storageManager,
                             item: item,
                             contextItems: currentDisplayPictures

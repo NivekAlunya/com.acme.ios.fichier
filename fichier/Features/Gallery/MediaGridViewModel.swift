@@ -128,6 +128,8 @@ final class MediaGridViewModel {
             listPictures = listPictures.filter(\.isImage)
         case .videos:
             listPictures = listPictures.filter { $0.isVideo }
+        case .audio:
+            listPictures = listPictures.filter(\.isAudio)
         #if !os(tvOS)
         case .documents:
             listPictures = listPictures.filter { $0.isPDF }
@@ -155,6 +157,7 @@ final class MediaGridViewModel {
         case .all: baseHeader = .Strings.gallerySectionMediaCount(count)
         case .photos: baseHeader = .Strings.gallerySectionPhotosCount(count)
         case .videos: baseHeader = .Strings.gallerySectionVideosCount(count)
+        case .audio: baseHeader = .Strings.gallerySectionAudioCount(count)
         #if !os(tvOS)
         case .documents: baseHeader = .Strings.gallerySectionDocumentsCount(count)
         #endif

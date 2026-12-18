@@ -49,6 +49,18 @@ public final class AppNavigationCoordinator {
     /// Current presentation mode of the active video player session.
     public var videoPresentationMode: VideoPresentationMode = .hidden
 
+    /// Target audio presentation context containing the focused item and playlist tracks.
+    public var activeAudioContext: MediaViewerContext?
+
+    /// Preserved context for expanding `AudioFloatingMiniPlayerView` back into `fullScreenCover`.
+    public var activeMiniAudioContext: MediaViewerContext?
+
+    /// Shared controller for the active full-screen or minimized audio session.
+    public var activeAudioController: AudioPlayerController?
+
+    /// Current presentation mode of the active audio player session.
+    public var audioPresentationMode: VideoPresentationMode = .hidden
+
     #if !os(tvOS)
     /// Target PDF presentation context containing the focused item and document items.
     public var activePDFContext: MediaViewerContext?
@@ -273,6 +285,8 @@ public final class AppNavigationCoordinator {
         #endif
         if item.isVideo {
             activeVideoContext = context
+        } else if item.isAudio {
+            activeAudioContext = context
         } else {
             activePictureContext = context
             shouldAutoStartSlideshow = autoStartSlideshow
@@ -296,6 +310,7 @@ public final class AppNavigationCoordinator {
             return
         }
 
+        closeAudioPlayer(deactivateAudioSession: false)
         activeVideoController?.tearDownPlayer(deactivateAudioSession: false)
         activeVideoController = VideoPlayerController(
             manager: manager,
@@ -336,6 +351,74 @@ public final class AppNavigationCoordinator {
         activeMiniVideoContext = nil
         activeVideoContext = nil
         videoPresentationMode = .hidden
+    }
+
+    /// Presents or expands the audio player for `item` while preserving an already-playing session if the same item is selected.
+    public func presentAudio(
+        manager: StorageLocationManager,
+        item: MediaItem,
+        contextItems: [MediaItem]
+    ) {
+        let tracks = contextItems.filter(\.isAudio)
+        let resolvedTracks = tracks.isEmpty ? [item] : tracks
+        let context = MediaViewerContext(item: item, contextItems: resolvedTracks)
+
+        if let existing = activeAudioController, existing.currentItem.id == item.id {
+            activeMiniAudioContext = context
+            activeAudioContext = context
+            audioPresentationMode = .fullScreen
+            return
+        }
+
+        if activeVideoController != nil {
+            activeVideoController?.tearDownPlayer(deactivateAudioSession: false)
+            activeVideoController = nil
+            activeMiniVideoContext = nil
+            activeVideoContext = nil
+            videoPresentationMode = .hidden
+        }
+
+        activeAudioController?.tearDownPlayer(deactivateAudioSession: false)
+        activeAudioController = AudioPlayerController(
+            manager: manager,
+            tracks: resolvedTracks,
+            initialItem: item,
+            siblingItems: contextItems
+        )
+        activeMiniAudioContext = context
+        activeAudioContext = context
+        audioPresentationMode = .fullScreen
+    }
+
+    /// Minimizes the active full-screen audio player into the floating mini player without stopping playback.
+    public func minimizeAudioPlayer() {
+        guard activeAudioController != nil else { return }
+        if let activeAudioContext {
+            activeMiniAudioContext = activeAudioContext
+        }
+        audioPresentationMode = .mini
+        activeAudioContext = nil
+    }
+
+    /// Expands the floating mini audio player back into `fullScreenCover`.
+    public func expandAudioPlayer() {
+        guard let controller = activeAudioController else { return }
+        let context = activeMiniAudioContext ?? MediaViewerContext(
+            item: controller.currentItem,
+            contextItems: controller.tracks
+        )
+        activeMiniAudioContext = context
+        audioPresentationMode = .fullScreen
+        activeAudioContext = context
+    }
+
+    /// Stops audio playback, releases player resources, and hides the audio player.
+    public func closeAudioPlayer(deactivateAudioSession: Bool = true) {
+        activeAudioController?.tearDownPlayer(deactivateAudioSession: deactivateAudioSession)
+        activeAudioController = nil
+        activeMiniAudioContext = nil
+        activeAudioContext = nil
+        audioPresentationMode = .hidden
     }
 
     /// Starts an automatic slideshow from the first image in `items`.
