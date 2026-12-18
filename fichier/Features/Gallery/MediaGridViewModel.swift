@@ -157,7 +157,7 @@ final class MediaGridViewModel {
         case .all: baseHeader = .Strings.gallerySectionMediaCount(count)
         case .photos: baseHeader = .Strings.gallerySectionPhotosCount(count)
         case .videos: baseHeader = .Strings.gallerySectionVideosCount(count)
-        case .audio: baseHeader = LocalizedStringResource("\(count) Audio")
+        case .audio: baseHeader = .Strings.gallerySectionAudioCount(count)
         #if !os(tvOS)
         case .documents: baseHeader = .Strings.gallerySectionDocumentsCount(count)
         #endif

@@ -31,7 +31,7 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .all: return .Strings.galleryFilterAll
         case .photos: return .Strings.galleryFilterPhotos
         case .videos: return .Strings.galleryFilterVideos
-        case .audio: return LocalizedStringResource("Audio")
+        case .audio: return .Strings.galleryFilterAudio
         case .documents: return .Strings.galleryFilterDocuments
         }
     }

@@ -98,7 +98,7 @@ struct AudioDetailView: View {
                     .frame(width: 40, height: 40)
                     .background(.ultraThinMaterial, in: Circle())
             }
-            .accessibilityLabel(LocalizedStringResource("Minimize audio player"))
+            .accessibilityLabel(Text(.Strings.audioPlayerActionMinimize))
 
             Spacer()
 
@@ -116,7 +116,7 @@ struct AudioDetailView: View {
                     .frame(width: 40, height: 40)
                     .background(.ultraThinMaterial, in: Circle())
             }
-            .accessibilityLabel(LocalizedStringResource("Close audio player"))
+            .accessibilityLabel(Text(.Strings.audioPlayerActionClose))
         }
         .foregroundStyle(.white)
     }

@@ -50,13 +50,13 @@ struct AudioQueueSheetView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .navigationTitle(LocalizedStringResource("Up Next"))
+            .navigationTitle(Text(.Strings.audioPlayerQueueTitle))
             #if !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(LocalizedStringResource("Done")) {
+                    Button(.Strings.commonDone) {
                         dismiss()
                     }
                 }

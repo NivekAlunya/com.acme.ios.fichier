@@ -30400,6 +30400,125 @@
           }
         }
       }
+    },
+    "audio_player_action_close": {
+      "comment": "Accessibility label for closing the audio player",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Audioplayer schließen" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Close audio player" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cerrar reproductor de audio" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fermer le lecteur audio" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Chiudi lettore audio" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "オーディオプレーヤーを閉じる" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Audiospeler sluiten" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Zamknij odtwarzacz audio" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Fechar leitor de áudio" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "关闭音频播放器" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "關閉音訊播放器" } }
+      }
+    },
+    "audio_player_action_minimize": {
+      "comment": "Accessibility label for minimizing the audio player",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Audioplayer minimieren" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Minimize audio player" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Minimizar reproductor de audio" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réduire le lecteur audio" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Riduci a icona lettore audio" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "オーディオプレーヤーを最小化" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Audiospeler minimaliseren" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Zminimalizuj odtwarzacz audio" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Minimizar leitor de áudio" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "最小化音频播放器" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "最小化音訊播放器" } }
+      }
+    },
+    "audio_player_error_open_stream": {
+      "comment": "Error message when audio stream URL cannot be opened",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Audiostream-URL konnte nicht geöffnet werden." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Unable to open audio stream URL." } },
+        "es": { "stringUnit": { "state": "translated", "value": "No se pudo abrir la URL del flujo de audio." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Impossible d’ouvrir l’URL du flux audio." } },
+        "it": { "stringUnit": { "state": "translated", "value": "Impossibile aprire l’URL dello streaming audio." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "オーディオストリームのURLを開けません。" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Kan audiostream-URL niet openen." } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Nie można otworzyć adresu URL strumienia audio." } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Não foi possível abrir o URL da transmissão de áudio." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法打开音频流 URL。" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "無法開啟音訊串流 URL。" } }
+      }
+    },
+    "audio_player_error_stream_format": {
+      "comment": "Error message when audio format cannot be streamed",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Dieses Audioformat kann nicht gestreamt werden." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Unable to stream this audio format." } },
+        "es": { "stringUnit": { "state": "translated", "value": "No se puede reproducir este formato de audio en streaming." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Impossible de diffuser ce format audio." } },
+        "it": { "stringUnit": { "state": "translated", "value": "Impossibile riprodurre questo formato audio in streaming." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このオーディオ形式はストリーミングできません。" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Kan dit audioformaat niet streamen." } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Nie można przesyłać strumieniowo tego formatu audio." } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Não é possível transmitir este formato de áudio." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法流式播放此音频格式。" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "無法串流播放此音訊格式。" } }
+      }
+    },
+    "audio_player_queue_title": {
+      "comment": "Navigation title for the audio playback queue sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Nächste Titel" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Up Next" } },
+        "es": { "stringUnit": { "state": "translated", "value": "A continuación" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "À suivre" } },
+        "it": { "stringUnit": { "state": "translated", "value": "In coda" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "次に再生" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Volgende" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Następne" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "A seguir" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "待播清单" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "待播清單" } }
+      }
+    },
+    "gallery_filter_audio": {
+      "comment": "Media filter option showing audio files only",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Audio" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Audio" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Audio" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Audio" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Audio" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "オーディオ" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Audio" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Audio" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Áudio" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "音频" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "音訊" } }
+      }
+    },
+    "gallery_section_audio_count": {
+      "comment": "Section header showing total audio file count",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Audio (%lld)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Audio (%lld)" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Audio (%lld)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Audio (%lld)" } },
+        "it": { "stringUnit": { "state": "translated", "value": "Audio (%lld)" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "オーディオ（%lld）" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Audio (%lld)" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Audio (%lld)" } },
+        "pt-PT": { "stringUnit": { "state": "translated", "value": "Áudio (%lld)" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "音频 (%lld)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "音訊 (%lld)" } }
+      }
     }
   },
   "version": "1.3"
