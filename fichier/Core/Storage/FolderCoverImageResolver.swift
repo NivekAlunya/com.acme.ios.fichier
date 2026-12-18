@@ -6,6 +6,7 @@
 
 import Foundation
 import UIKit
+import Wappn
 import FichierKit
 
 /// Actor-isolated service that searches the folder where an audio file is nested for a cover image.
@@ -13,8 +14,10 @@ public actor FolderCoverImageResolver {
     public static let shared = FolderCoverImageResolver()
 
     private static let maxCacheEntries = 256
+    private static let negativeCacheTTL: TimeInterval = 30
     private var coverItemCache: [String: MediaItem] = [:]
     private var cacheOrder: [String] = []
+    private var folderNegativeCache: [String: Date] = [:]
 
     public init() {}
 
@@ -22,6 +25,7 @@ public actor FolderCoverImageResolver {
     public func clearCache() {
         coverItemCache.removeAll()
         cacheOrder.removeAll()
+        folderNegativeCache.removeAll()
     }
 
     /// Resolves the best cover image `MediaItem` in the same folder as `audioItem`.
@@ -36,6 +40,14 @@ public actor FolderCoverImageResolver {
         }
 
         let parentPath = parentFolderPath(for: audioItem)
+        let folderKey = makeFolderCacheKey(for: audioItem, parentPath: parentPath)
+        if let expiresAt = folderNegativeCache[folderKey] {
+            if expiresAt > Date() {
+                return nil
+            }
+            folderNegativeCache.removeValue(forKey: folderKey)
+        }
+
         let candidateImages = await discoverSiblingImages(
             for: audioItem,
             parentPath: parentPath,
@@ -49,6 +61,7 @@ public actor FolderCoverImageResolver {
             from: sourceCandidates
         ),
         let matchedItem = candidateImages.first(where: { $0.id == matchedSource.id }) else {
+            storeNegativeFolderEntry(forKey: folderKey)
             return nil
         }
 
@@ -75,12 +88,40 @@ public actor FolderCoverImageResolver {
             return await manager.downloadThumbnail(for: coverItem, maxDimension: maxDimension)
         }
         if let full = await manager.downloadImage(for: coverItem) {
-            return full
+            return downsampleImageIfNeeded(full, maxDimension: maxDimension)
         }
         return await manager.downloadThumbnail(for: coverItem, maxDimension: maxDimension)
     }
 
     // MARK: - Private Helpers
+
+    private func downsampleImageIfNeeded(_ image: UIImage, maxDimension: CGFloat) -> UIImage {
+        let maxSide = max(image.size.width, image.size.height)
+        guard maxDimension > 0, maxSide > maxDimension else {
+            return image
+        }
+        let scale = maxDimension / maxSide
+        let targetSize = CGSize(
+            width: max(1, (image.size.width * scale).rounded(.down)),
+            height: max(1, (image.size.height * scale).rounded(.down))
+        )
+        return image.preparingThumbnail(of: targetSize) ?? image
+    }
+
+    private func storeNegativeFolderEntry(forKey key: String) {
+        folderNegativeCache[key] = Date().addingTimeInterval(Self.negativeCacheTTL)
+        if folderNegativeCache.count > Self.maxCacheEntries {
+            let now = Date()
+            folderNegativeCache = folderNegativeCache.filter { $0.value > now }
+            if folderNegativeCache.count > Self.maxCacheEntries, let oldestKey = folderNegativeCache.keys.first {
+                folderNegativeCache.removeValue(forKey: oldestKey)
+            }
+        }
+    }
+
+    private func makeFolderCacheKey(for audioItem: MediaItem, parentPath: String) -> String {
+        "\(audioItem.locationID)|\(audioItem.shareName)::\(parentPath)"
+    }
 
     private func storeCachedCoverItem(_ item: MediaItem, forKey key: String) {
         if coverItemCache[key] == nil {
@@ -114,28 +155,29 @@ public actor FolderCoverImageResolver {
         in manager: StorageLocationManager,
         siblingItems: [MediaItem]
     ) async -> [MediaItem] {
-        // 1. Check caller-supplied sibling items from the same folder
+        // 1. Check caller-supplied sibling items if they already contain a stem or preferred cover match
         let providedImages = filterImages(from: siblingItems, matchingParentPath: parentPath, shareName: audioItem.shareName, locationID: audioItem.locationID)
-        if !providedImages.isEmpty {
+        if hasExactOrPreferredCover(for: audioItem.name, in: providedImages) {
             return providedImages
         }
 
-        // 2. Check active folder items in StorageLocationManager if already loaded
+        // 2. Check active folder items in StorageLocationManager if they already contain a stem or preferred cover match
         let activeItems = await MainActor.run { manager.pictures }
         let activeImages = filterImages(from: activeItems, matchingParentPath: parentPath, shareName: audioItem.shareName, locationID: audioItem.locationID)
-        if !activeImages.isEmpty {
+        if hasExactOrPreferredCover(for: audioItem.name, in: activeImages) {
             return activeImages
         }
 
         // 3. Query local filesystem directly
         if let localURL = audioItem.localURL {
             let folderURL = localURL.deletingLastPathComponent()
-            return listLocalImages(in: folderURL, baseItem: audioItem)
+            let localImages = listLocalImages(in: folderURL, baseItem: audioItem)
+            return localImages.isEmpty ? (providedImages.isEmpty ? activeImages : providedImages) : localImages
         }
 
         // 4. Query remote SMB folder directly
         guard let client = await manager.clientActor.activeClient() else {
-            return []
+            return providedImages.isEmpty ? activeImages : providedImages
         }
 
         do {
@@ -149,7 +191,20 @@ public actor FolderCoverImageResolver {
                 )
             }
         } catch {
-            return []
+            logw("Failed to list SMB folder for cover art lookup")
+            return providedImages.isEmpty ? activeImages : providedImages
+        }
+    }
+
+    private func hasExactOrPreferredCover(for audioFileName: String, in images: [MediaItem]) -> Bool {
+        guard !images.isEmpty else { return false }
+        let audioStem = ((audioFileName as NSString).lastPathComponent as NSString)
+            .deletingPathExtension
+            .lowercased()
+        let preferred = Set(FolderCoverImageMatcher.preferredCoverStems)
+        return images.contains { item in
+            let stem = (item.name as NSString).deletingPathExtension.lowercased()
+            return (!audioStem.isEmpty && stem == audioStem) || preferred.contains(stem)
         }
     }
 
