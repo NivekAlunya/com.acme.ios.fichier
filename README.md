@@ -134,8 +134,8 @@ flowchart LR
 
 The repository adheres to two strict structural principles across both app targets:
 1. **One Definition (`class`, `struct`, `enum`, `actor`, `protocol`) = One File**:
-   - **`fichier` (iOS / iPadOS)**: **130** modular Swift source files + **46** test/mock files (**246** tests: **157** XCTest + **89** Swift Testing) in `fichierTests/`.
-   - **`FichierTV` (tvOS)**: **79** modular Swift source files + **31** test/mock files (**67** tests: **4** XCTest + **63** Swift Testing) in `FichierTVTests/`.
+   - **`fichier` (iOS / iPadOS)**: **131** modular Swift source files + **43** test/mock files (**234** Swift Testing `@Test` cases) in `fichierTests/`.
+   - **`FichierTV` (tvOS)**: **79** modular Swift source files + **31** test/mock files (**67** Swift Testing `@Test` cases) in `FichierTVTests/`.
    - **`FichierKit` (Shared SPM Package)**: **179** Swift files (**137** library sources + **42** test/mock/fixture files, **193** Swift Testing `@Test` cases) located alongside the app at `../library/com.acme.swift.package.FichierKit`.
 2. **Pure Swift Concurrency**: Built on modern Swift concurrency (`actor`, `async/await`, `Task`, `@MainActor`, `Sendable`) with zero legacy locks (`NSLock`, `pthread_mutex`, `os_unfair_lock`, `DispatchSemaphore`) and minimal `Sendable` isolation bridges where Apple's C/Obj-C frameworks require dispatch queues.
 
@@ -144,7 +144,7 @@ The repository adheres to two strict structural principles across both app targe
 ```mermaid
 flowchart TD
     subgraph AppTargets["Xcode Targets (fichier.xcodeproj)"]
-        IOS["fichier (iOS / iPadOS 26.6+)<br/>130 app files • 46 test/mock files"]
+        IOS["fichier (iOS / iPadOS 26.6+)<br/>131 app files • 43 test/mock files"]
         TV["FichierTV (tvOS 18.0+)<br/>79 app files • 31 test/mock files"]
     end
 
@@ -179,7 +179,7 @@ com.acme.ios.fichier/
 │   │   └── Package.resolved                        # Pinned AMSMB2 & VLCKit (4.0.0-a25) dependencies
 │   └── xcshareddata/xcschemes/                     # Shared Xcode schemes (fichier, fichierTests, FichierTV)
 │
-├── fichier/                                        # iOS & iPadOS application target (130 Swift files)
+├── fichier/                                        # iOS & iPadOS application target (131 Swift files)
 │   ├── MyApp.swift                                 # Application entry point (@main)
 │   ├── Assets.xcassets/                            # Accent colors and asset catalog
 │   ├── fichier.icon/                               # Modern layered Xcode app icon

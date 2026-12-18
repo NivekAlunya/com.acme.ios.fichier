@@ -317,4 +317,4 @@ flowchart TD
 - **Modern Swift Concurrency**:
   - Built using `actor`, `async/await`, `Task`, `@MainActor`, and `Sendable`, with `FichierResourceLoaderQueue` isolated strictly for `AVAssetResourceLoader.setDelegate(_:queue:)` (which has no async Apple API).
 - **Strict Single Definition Rule**:
-  - Every Swift `struct`, `class`, `actor`, and `enum` resides in its own dedicated source file (**130** `fichier` files, **79** `FichierTV` files, and **137** `FichierKit` library source files).
+  - Every Swift `struct`, `class`, `actor`, and `enum` resides in its own dedicated source file (**131** `fichier` files, **79** `FichierTV` files, and **137** `FichierKit` library source files).
