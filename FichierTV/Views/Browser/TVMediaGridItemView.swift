@@ -204,6 +204,8 @@ public struct TVMediaGridItemView: View {
             return "Folder: \(item.name)"
         case .video:
             return "Video: \(item.name)"
+        case .audio:
+            return "Audio: \(item.name)"
         case .image:
             return "Image: \(item.name)"
         }
