@@ -74,6 +74,31 @@ final class SupportedMediaTypesTests: XCTestCase {
         // Documents & Images
         XCTAssertEqual(SupportedMediaTypes.mimeType(for: "pdf"), "application/pdf")
         XCTAssertEqual(SupportedMediaTypes.mimeType(for: ".pdf"), "application/pdf")
+
+        // Audio
+        XCTAssertEqual(SupportedMediaTypes.mimeType(for: "mp3"), "audio/mpeg")
+        XCTAssertEqual(SupportedMediaTypes.mimeType(for: "flac"), "audio/flac")
+        XCTAssertEqual(SupportedMediaTypes.mimeType(for: "opus"), "audio/opus")
+    }
+
+    func testNativeAndExtendedAudioTypeSupport() {
+        let nativeExts = ["mp3", "m4a", "aac", "wav", "aiff", "flac", "alac"]
+        for ext in nativeExts {
+            XCTAssertTrue(SupportedMediaTypes.isAudio(extension: ext), "Expected \(ext) to be audio")
+            XCTAssertTrue(SupportedMediaTypes.isNativeAudio(extension: ext), "Expected \(ext) to be native audio")
+            XCTAssertFalse(SupportedMediaTypes.isExtendedAudio(extension: ext), "Expected \(ext) not to be extended audio")
+            XCTAssertEqual(MediaItemType.from(extension: ext), .audio)
+            XCTAssertTrue(SupportedMediaTypes.isSupported(extension: ext))
+        }
+
+        let extendedExts = ["ogg", "opus", "wma", "ape", "wv", "mka", "dsf"]
+        for ext in extendedExts {
+            XCTAssertTrue(SupportedMediaTypes.isAudio(extension: ext), "Expected \(ext) to be audio")
+            XCTAssertTrue(SupportedMediaTypes.isExtendedAudio(extension: ext), "Expected \(ext) to be extended audio")
+            XCTAssertFalse(SupportedMediaTypes.isNativeAudio(extension: ext), "Expected \(ext) not to be native audio")
+            XCTAssertEqual(MediaItemType.from(extension: ext), .audio)
+            XCTAssertTrue(SupportedMediaTypes.isSupported(extension: ext))
+        }
     }
 }
 #endif
