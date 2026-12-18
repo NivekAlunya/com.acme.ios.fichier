@@ -12,18 +12,16 @@ import FichierKit
 public actor FolderCoverImageResolver {
     public static let shared = FolderCoverImageResolver()
 
-    private enum CachedCoverEntry: Sendable {
-        case found(MediaItem)
-        case none
-    }
-
-    private var coverItemCache: [String: CachedCoverEntry] = [:]
+    private static let maxCacheEntries = 256
+    private var coverItemCache: [String: MediaItem] = [:]
+    private var cacheOrder: [String] = []
 
     public init() {}
 
     /// Clears all cached folder cover lookups.
     public func clearCache() {
         coverItemCache.removeAll()
+        cacheOrder.removeAll()
     }
 
     /// Resolves the best cover image `MediaItem` in the same folder as `audioItem`.
@@ -33,13 +31,8 @@ public actor FolderCoverImageResolver {
         siblingItems: [MediaItem] = []
     ) async -> MediaItem? {
         let cacheKey = makeCacheKey(for: audioItem)
-        if let cached = coverItemCache[cacheKey] {
-            switch cached {
-            case .found(let item):
-                return item
-            case .none:
-                return nil
-            }
+        if let cachedItem = coverItemCache[cacheKey] {
+            return cachedItem
         }
 
         let parentPath = parentFolderPath(for: audioItem)
@@ -56,11 +49,10 @@ public actor FolderCoverImageResolver {
             from: sourceCandidates
         ),
         let matchedItem = candidateImages.first(where: { $0.id == matchedSource.id }) else {
-            coverItemCache[cacheKey] = .none
             return nil
         }
 
-        coverItemCache[cacheKey] = .found(matchedItem)
+        storeCachedCoverItem(matchedItem, forKey: cacheKey)
         return matchedItem
     }
 
@@ -89,6 +81,17 @@ public actor FolderCoverImageResolver {
     }
 
     // MARK: - Private Helpers
+
+    private func storeCachedCoverItem(_ item: MediaItem, forKey key: String) {
+        if coverItemCache[key] == nil {
+            cacheOrder.append(key)
+        }
+        coverItemCache[key] = item
+        while cacheOrder.count > Self.maxCacheEntries {
+            let evictedKey = cacheOrder.removeFirst()
+            coverItemCache.removeValue(forKey: evictedKey)
+        }
+    }
 
     private func makeCacheKey(for audioItem: MediaItem) -> String {
         let parent = parentFolderPath(for: audioItem)

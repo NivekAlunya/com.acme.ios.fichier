@@ -51,7 +51,7 @@ public final class AudioPlayerController {
     private var coverTask: Task<Void, Never>?
     private var hasAttemptedFallback: Bool = false
     private var isExplicitEngineOverride: Bool = false
-    private var shuffleOrder: [Int] = []
+    var shuffleOrder: [Int] = []
 
     private let nowPlaying = AudioNowPlayingCoordinator()
     private var lastNowPlayingSyncTime: Double = -10
@@ -68,33 +68,6 @@ public final class AudioPlayerController {
         self.currentItem = initialItem
         rebuildShuffleOrder()
         configureNowPlayingCallbacks()
-    }
-
-    public var currentIndex: Int {
-        tracks.firstIndex(where: { $0.id == currentItem.id }) ?? 0
-    }
-
-    public var hasMultipleTracks: Bool {
-        tracks.count > 1
-    }
-
-    public var canGoNext: Bool {
-        if repeatMode == .all || repeatMode == .one { return true }
-        if isShuffled {
-            guard let pos = shuffleOrder.firstIndex(of: currentIndex) else { return false }
-            return pos + 1 < shuffleOrder.count
-        }
-        return currentIndex + 1 < tracks.count
-    }
-
-    public var canGoPrevious: Bool {
-        if currentPlaybackSeconds > 3.0 { return true }
-        if repeatMode == .all || repeatMode == .one { return true }
-        if isShuffled {
-            guard let pos = shuffleOrder.firstIndex(of: currentIndex) else { return false }
-            return pos > 0
-        }
-        return currentIndex > 0
     }
 
     public var displayTitle: String {
@@ -153,12 +126,12 @@ public final class AudioPlayerController {
 
     public func play() {
         engine?.play()
-        syncNowPlaying(force: true)
+        syncNowPlaying()
     }
 
     public func pause() {
         engine?.pause()
-        syncNowPlaying(force: true)
+        syncNowPlaying()
     }
 
     public func togglePlayPause() {
@@ -175,7 +148,7 @@ public final class AudioPlayerController {
             : max(0, seconds)
         currentPlaybackSeconds = clamped
         engine?.seek(to: clamped, precision: .exact)
-        syncNowPlaying(force: true)
+        syncNowPlaying()
     }
 
     public func jump(by deltaSeconds: Double) {
@@ -191,48 +164,7 @@ public final class AudioPlayerController {
     public func setPlaybackRate(_ rate: Float) {
         playbackRate = rate
         engine?.playbackRate = rate
-        syncNowPlaying(force: true)
-    }
-
-    public func toggleShuffle() {
-        isShuffled.toggle()
-        rebuildShuffleOrder()
-    }
-
-    public func cycleRepeatMode() {
-        repeatMode = repeatMode.nextMode
-    }
-
-    public func next(fromCompletion: Bool = false) {
-        if fromCompletion && repeatMode == .one {
-            seek(to: 0)
-            play()
-            return
-        }
-
-        guard let nextIndex = resolveNextIndex(wrapping: repeatMode == .all || !fromCompletion) else {
-            if fromCompletion {
-                playbackState = .paused
-                currentPlaybackSeconds = 0
-                engine?.seek(to: 0, precision: .exact)
-                syncNowPlaying(force: true)
-            }
-            return
-        }
-
-        setupPlayer(for: tracks[nextIndex])
-    }
-
-    public func previous() {
-        if currentPlaybackSeconds > 3.0 {
-            seek(to: 0)
-            return
-        }
-        guard let prevIndex = resolvePreviousIndex() else {
-            seek(to: 0)
-            return
-        }
-        setupPlayer(for: tracks[prevIndex])
+        syncNowPlaying()
     }
 
     public func switchEngine() {
@@ -268,7 +200,7 @@ public final class AudioPlayerController {
             guard !Task.isCancelled, self.currentItem.id == item.id else { return }
             self.coverImage = resolved
             self.isLoadingCover = false
-            self.syncNowPlaying(force: true)
+            self.syncNowPlaying()
         }
     }
 
@@ -300,10 +232,11 @@ public final class AudioPlayerController {
         engineKind = .native
         let streamURL = SMBAVAssetResourceLoaderDelegate.makeStreamURL(fileName: validItem.name)
         let client = await resolvePlaybackSMBClient()
+        guard !Task.isCancelled, currentlyLoadedItem?.id == validItem.id else { return }
         guard validItem.size > 0,
               streamURL.scheme == SMBAVAssetResourceLoaderDelegate.scheme,
               let client else {
-            presentPlaybackError("Unable to open audio stream URL.")
+            presentPlaybackError(String(localized: .Strings.audioPlayerErrorOpenStream))
             return
         }
 
@@ -348,7 +281,7 @@ public final class AudioPlayerController {
         }
 
         guard !Task.isCancelled else { return }
-        presentPlaybackError("Unable to stream this audio format.")
+        presentPlaybackError(String(localized: .Strings.audioPlayerErrorStreamFormat))
     }
 
     private func resolvePlaybackSMBClient() async -> (any SMBClientProtocol)? {
@@ -407,7 +340,7 @@ public final class AudioPlayerController {
             return
         }
         playbackState = (isRemoteStream && avPlayer.timeControlStatus != .playing) ? .buffering : native.playbackState
-        syncNowPlaying(force: true)
+        syncNowPlaying()
     }
 
     private func setupExtendedEngine(
@@ -443,7 +376,7 @@ public final class AudioPlayerController {
         extended.load(url: url, options: options)
         extended.play()
         playbackState = extended.playbackState
-        syncNowPlaying(force: true)
+        syncNowPlaying()
     }
 
     private func handleTimeUpdate(_ time: Double) {
@@ -458,16 +391,16 @@ public final class AudioPlayerController {
 
         if engineKind == .extended, playbackState.isBuffering, engine?.isPlaying == true {
             playbackState = .playing
-            syncNowPlaying(force: true)
+            syncNowPlaying()
         } else if abs(time - lastNowPlayingSyncTime) >= 5.0 {
-            syncNowPlaying(force: false)
+            syncNowPlaying()
         }
     }
 
     private func handleDurationUpdate(_ duration: Double) {
         guard duration.isFinite && !duration.isNaN && duration >= 0 else { return }
         totalDurationSeconds = duration
-        syncNowPlaying(force: true)
+        syncNowPlaying()
     }
 
     private func handleStateUpdate(_ state: PlayerPlaybackState) {
@@ -476,7 +409,7 @@ public final class AudioPlayerController {
             handleNativeFailure(message)
             return
         }
-        syncNowPlaying(force: true)
+        syncNowPlaying()
     }
 
     private func handleNativeFailure(_ message: String) {
@@ -486,7 +419,7 @@ public final class AudioPlayerController {
         }
         hasAttemptedFallback = true
         let targetItem = currentlyLoadedItem ?? currentItem
-        logw("Native audio player failed for \(targetItem.name); falling back to VLCKit")
+        logw("Native audio player failed for item [redacted]; falling back to VLCKit")
         VideoPlaybackStore.shared.setPreferredEngine(.extended, for: targetItem)
         setupPlayer(for: targetItem, preferredEngine: .extended)
     }
@@ -513,52 +446,6 @@ public final class AudioPlayerController {
         engine = nil
     }
 
-    // MARK: - Queue Ordering Helpers
-
-    private func rebuildShuffleOrder() {
-        let indices = Array(tracks.indices)
-        guard isShuffled, !indices.isEmpty else {
-            shuffleOrder = indices
-            return
-        }
-        let current = currentIndex
-        var remaining = indices.filter { $0 != current }
-        remaining.shuffle()
-        shuffleOrder = [current] + remaining
-    }
-
-    private func resolveNextIndex(wrapping: Bool) -> Int? {
-        guard !tracks.isEmpty else { return nil }
-        if isShuffled {
-            guard let pos = shuffleOrder.firstIndex(of: currentIndex) else { return shuffleOrder.first }
-            if pos + 1 < shuffleOrder.count {
-                return shuffleOrder[pos + 1]
-            }
-            return wrapping ? shuffleOrder.first : nil
-        }
-        let next = currentIndex + 1
-        if next < tracks.count {
-            return next
-        }
-        return wrapping ? 0 : nil
-    }
-
-    private func resolvePreviousIndex() -> Int? {
-        guard !tracks.isEmpty else { return nil }
-        if isShuffled {
-            guard let pos = shuffleOrder.firstIndex(of: currentIndex) else { return shuffleOrder.first }
-            if pos > 0 {
-                return shuffleOrder[pos - 1]
-            }
-            return repeatMode == .all ? shuffleOrder.last : nil
-        }
-        let prev = currentIndex - 1
-        if prev >= 0 {
-            return prev
-        }
-        return repeatMode == .all ? tracks.count - 1 : nil
-    }
-
     // MARK: - Now Playing
 
     private func configureNowPlayingCallbacks() {
@@ -570,12 +457,8 @@ public final class AudioPlayerController {
         nowPlaying.onSeek = { [weak self] time in self?.seek(to: time) }
     }
 
-    private func syncNowPlaying(force: Bool) {
-        if force {
-            lastNowPlayingSyncTime = currentPlaybackSeconds
-        } else {
-            lastNowPlayingSyncTime = currentPlaybackSeconds
-        }
+    func syncNowPlaying() {
+        lastNowPlayingSyncTime = currentPlaybackSeconds
         nowPlaying.updateNowPlaying(
             title: displayTitle,
             artist: folderDisplayName,
