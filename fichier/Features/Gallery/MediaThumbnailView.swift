@@ -91,6 +91,8 @@ public struct MediaThumbnailView: View {
                     .transition(.opacity)
             } else if item.isPDF && !loadFailed {
                 pdfPlaceholderView
+            } else if item.isAudio && !loadFailed {
+                audioPlaceholderView
             } else if loadFailed {
                 failedPlaceholderView
             } else {
@@ -227,6 +229,41 @@ public struct MediaThumbnailView: View {
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         }
     }
+
+    // MARK: - Lightweight Audio Placeholder View
+
+    @ViewBuilder
+    private var audioPlaceholderView: some View {
+        if isCompact {
+            Image(systemName: "music.note")
+                .font(.system(size: 20))
+                .foregroundStyle(.pink.opacity(0.9))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        } else {
+            VStack(spacing: 6) {
+                Image(systemName: "music.note")
+                    .font(.system(size: maxDimension * 0.16))
+                    .foregroundStyle(.pink.gradient)
+                    .shadow(color: .pink.opacity(0.18), radius: 3, y: 2)
+
+                Text(item.name)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
+
+                if !item.formattedSize.isEmpty && item.formattedSize != "…" {
+                    Text(item.formattedSize)
+                        .font(.system(size: 9, weight: .regular))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            .background(AppColor.tertiarySystemFill)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        }
+    }
     
     // MARK: - Non-Blocking Failure Placeholder View
     
@@ -306,8 +343,8 @@ public struct MediaThumbnailView: View {
     }
 
     private func handleMissingThumbnail() async {
-        if item.isPDF {
-            // Remote PDF without a cached thumbnail: display lightweight SwiftUI placeholder without error
+        if item.isPDF || item.isAudio {
+            // Remote PDF or audio without a cached/folder cover thumbnail: display lightweight placeholder without error
             self.loadFailed = false
             return
         }

@@ -16,7 +16,16 @@ public enum MediaItemFormatStyle: Sendable {
     /// - Parameter item: The target media item.
     /// - Returns: A tuple containing the format label, color, and pictogram SF Symbol name.
     public static func formatInfo(for item: MediaItem) -> (label: String, color: Color, pictogramName: String) {
-        let type: MediaItemType = item.isDirectory ? .folder : (item.isVideo ? .video : .image)
+        let type: MediaItemType
+        if item.isDirectory {
+            type = .folder
+        } else if item.isVideo {
+            type = .video
+        } else if item.isAudio {
+            type = .audio
+        } else {
+            type = .image
+        }
         return MediaFormatStyle.formatInfo(
             name: item.name,
             type: type,
