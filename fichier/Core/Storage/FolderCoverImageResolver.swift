@@ -48,20 +48,22 @@ public actor FolderCoverImageResolver {
             folderNegativeCache.removeValue(forKey: folderKey)
         }
 
-        let candidateImages = await discoverSiblingImages(
+        let discovery = await discoverSiblingImages(
             for: audioItem,
             parentPath: parentPath,
             in: manager,
             siblingItems: siblingItems
         )
 
-        let sourceCandidates = candidateImages.map(\.asMediaSourceItem)
+        let sourceCandidates = discovery.images.map(\.asMediaSourceItem)
         guard let matchedSource = FolderCoverImageMatcher.selectCoverItem(
             forAudioFileName: audioItem.name,
             from: sourceCandidates
         ),
-        let matchedItem = candidateImages.first(where: { $0.id == matchedSource.id }) else {
-            storeNegativeFolderEntry(forKey: folderKey)
+        let matchedItem = discovery.images.first(where: { $0.id == matchedSource.id }) else {
+            if discovery.isAuthoritative {
+                storeNegativeFolderEntry(forKey: folderKey)
+            }
             return nil
         }
 
@@ -154,35 +156,37 @@ public actor FolderCoverImageResolver {
         parentPath: String,
         in manager: StorageLocationManager,
         siblingItems: [MediaItem]
-    ) async -> [MediaItem] {
+    ) async -> (images: [MediaItem], isAuthoritative: Bool) {
         // 1. Check caller-supplied sibling items if they already contain a stem or preferred cover match
         let providedImages = filterImages(from: siblingItems, matchingParentPath: parentPath, shareName: audioItem.shareName, locationID: audioItem.locationID)
         if hasExactOrPreferredCover(for: audioItem.name, in: providedImages) {
-            return providedImages
+            return (providedImages, true)
         }
 
         // 2. Check active folder items in StorageLocationManager if they already contain a stem or preferred cover match
         let activeItems = await MainActor.run { manager.pictures }
         let activeImages = filterImages(from: activeItems, matchingParentPath: parentPath, shareName: audioItem.shareName, locationID: audioItem.locationID)
         if hasExactOrPreferredCover(for: audioItem.name, in: activeImages) {
-            return activeImages
+            return (activeImages, true)
         }
+
+        let fallbackImages = providedImages.isEmpty ? activeImages : providedImages
 
         // 3. Query local filesystem directly
         if let localURL = audioItem.localURL {
             let folderURL = localURL.deletingLastPathComponent()
             let localImages = listLocalImages(in: folderURL, baseItem: audioItem)
-            return localImages.isEmpty ? (providedImages.isEmpty ? activeImages : providedImages) : localImages
+            return (localImages.isEmpty ? fallbackImages : localImages, true)
         }
 
         // 4. Query remote SMB folder directly
         guard let client = await manager.clientActor.activeClient() else {
-            return providedImages.isEmpty ? activeImages : providedImages
+            return (fallbackImages, false)
         }
 
         do {
             let entries = try await client.listDirectory(share: audioItem.shareName, path: parentPath)
-            return entries.compactMap { sourceItem -> MediaItem? in
+            let remoteImages = entries.compactMap { sourceItem -> MediaItem? in
                 guard sourceItem.type == .image else { return nil }
                 return MediaItem(
                     sourceItem: sourceItem,
@@ -190,9 +194,10 @@ public actor FolderCoverImageResolver {
                     rootName: audioItem.rootName
                 )
             }
+            return (remoteImages, true)
         } catch {
             logw("Failed to list SMB folder for cover art lookup")
-            return providedImages.isEmpty ? activeImages : providedImages
+            return (fallbackImages, false)
         }
     }
 
