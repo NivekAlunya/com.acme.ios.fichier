@@ -61,7 +61,7 @@ public actor FolderCoverImageResolver {
             from: sourceCandidates
         ),
         let matchedItem = discovery.images.first(where: { $0.id == matchedSource.id }) else {
-            if discovery.isAuthoritative {
+            if discovery.isAuthoritative && discovery.images.isEmpty {
                 storeNegativeFolderEntry(forKey: folderKey)
             }
             return nil
