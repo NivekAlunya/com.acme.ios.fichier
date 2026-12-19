@@ -116,6 +116,9 @@ public actor TVAudioCoverResolver {
                 pageSize: 100
             )
             let fetchedImages = (page ?? []).filter { $0.type == .image }
+            if let cachedAfterAwait = coverItemCache[cacheKey] {
+                return cachedAfterAwait
+            }
             if fetchedImages.isEmpty {
                 storeNegativeFolderEntry(forKey: folderKey)
             }

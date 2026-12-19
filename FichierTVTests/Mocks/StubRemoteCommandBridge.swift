@@ -4,7 +4,7 @@
 //
 //
 
-import Foundation
+import UIKit
 @testable import FichierTV
 
 @MainActor
@@ -19,7 +19,13 @@ final class StubRemoteCommandBridge: TVRemoteCommandHandling {
         activeCallbacks = callbacks
     }
 
-    func updateNowPlaying(title: String, currentTime: Double, duration: Double, isPlaying: Bool) {
+    func updateNowPlaying(
+        title: String,
+        currentTime: Double,
+        duration: Double,
+        isPlaying: Bool,
+        artworkImage: UIImage? = nil
+    ) {
         nowPlayingUpdates.append(
             StubNowPlayingSnapshot(
                 title: title,

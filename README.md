@@ -136,7 +136,7 @@ flowchart LR
 The repository adheres to two strict structural principles across both app targets:
 1. **One Definition (`class`, `struct`, `enum`, `actor`, `protocol`) = One File**:
    - **`fichier` (iOS / iPadOS)**: **131** modular Swift source files + **43** test/mock files (**234** Swift Testing `@Test` cases) in `fichierTests/`.
-   - **`FichierTV` (tvOS)**: **83** modular Swift source files + **32** test/mock files (**72** Swift Testing `@Test` cases) in `FichierTVTests/`.
+   - **`FichierTV` (tvOS)**: **85** modular Swift source files + **33** test/mock files (**76** Swift Testing `@Test` cases) in `FichierTVTests/`.
    - **`FichierKit` (Shared SPM Package)**: **179** Swift files (**137** library sources + **42** test/mock/fixture files, **193** Swift Testing `@Test` cases) located alongside the app at `../library/com.acme.swift.package.FichierKit`.
 2. **Pure Swift Concurrency**: Built on modern Swift concurrency (`actor`, `async/await`, `Task`, `@MainActor`, `Sendable`) with zero legacy locks (`NSLock`, `pthread_mutex`, `os_unfair_lock`, `DispatchSemaphore`) and minimal `Sendable` isolation bridges where Apple's C/Obj-C frameworks require dispatch queues.
 
@@ -146,7 +146,7 @@ The repository adheres to two strict structural principles across both app targe
 flowchart TD
     subgraph AppTargets["Xcode Targets (fichier.xcodeproj)"]
         IOS["fichier (iOS / iPadOS 26.6+)<br/>131 app files • 43 test/mock files"]
-        TV["FichierTV (tvOS 18.0+)<br/>83 app files • 32 test/mock files"]
+        TV["FichierTV (tvOS 18.0+)<br/>85 app files • 33 test/mock files"]
     end
 
     subgraph Packages["Swift Package Dependencies"]

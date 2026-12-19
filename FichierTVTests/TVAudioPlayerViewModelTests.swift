@@ -143,5 +143,50 @@ struct TVAudioPlayerViewModelTests {
         #expect(!vm.isShuffled)
         #expect(vm.currentIndex == 2)
     }
+
+    @Test("Completion behavior across off, all, and one repeat modes")
+    func completionAcrossRepeatModes() {
+        let track1 = makeAudioItem(name: "track1.mp3")
+        let track2 = makeAudioItem(name: "track2.mp3")
+        let vm = TVAudioPlayerViewModel(
+            initialItem: track2,
+            tracks: [track1, track2],
+            remoteCommandBridge: StubRemoteCommandBridge()
+        )
+        defer { vm.tearDown() }
+
+        vm.currentTime = 42.0
+        vm.next(fromCompletion: true)
+        #expect(vm.currentIndex == 1)
+        #expect(vm.playbackState == .paused)
+        #expect(vm.currentTime == 0)
+
+        vm.repeatMode = .all
+        vm.next(fromCompletion: true)
+        #expect(vm.currentIndex == 0)
+
+        vm.currentTime = 18.0
+        vm.repeatMode = .one
+        vm.next(fromCompletion: true)
+        #expect(vm.currentIndex == 0)
+        #expect(vm.currentTime == 0)
+    }
+
+    @Test("switchEngine toggles between native and extended engines")
+    func switchEngineTogglesKind() {
+        let track = makeAudioItem(name: "song.mp3")
+        let vm = TVAudioPlayerViewModel(
+            initialItem: track,
+            tracks: [track],
+            remoteCommandBridge: StubRemoteCommandBridge()
+        )
+        defer { vm.tearDown() }
+
+        #expect(vm.activeEngineKind == .native)
+        vm.switchEngine()
+        #expect(vm.activeEngineKind == .extended)
+        vm.switchEngine()
+        #expect(vm.activeEngineKind == .native)
+    }
 }
 #endif

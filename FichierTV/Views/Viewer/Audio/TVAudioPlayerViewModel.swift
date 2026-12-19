@@ -299,6 +299,7 @@ public final class TVAudioPlayerViewModel {
             )
             guard !Task.isCancelled, self.currentItem.id == targetID else { return }
             self.coverImage = resolved
+            self.publishNowPlaying(force: true)
         }
     }
 
@@ -516,7 +517,8 @@ public final class TVAudioPlayerViewModel {
             title: displayTitle,
             currentTime: currentTime,
             duration: duration,
-            isPlaying: isPlaying
+            isPlaying: isPlaying,
+            artworkImage: coverImage
         )
     }
 }

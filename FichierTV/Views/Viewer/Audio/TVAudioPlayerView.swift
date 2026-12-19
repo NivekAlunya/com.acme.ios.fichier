@@ -153,8 +153,11 @@ public struct TVAudioPlayerView: View {
     }
 
     private var progressSection: some View {
-        let safeDuration = max(viewModel.duration, 1)
-        let fraction = min(max(viewModel.currentTime / safeDuration, 0), 1)
+        let fraction: Double = (viewModel.duration.isFinite && viewModel.duration > 0 && viewModel.currentTime.isFinite)
+            ? min(max(viewModel.currentTime / viewModel.duration, 0), 1)
+            : 0
+        let elapsedFormatted = MediaFormatHelper.formatDuration(viewModel.currentTime)
+        let elapsedText = elapsedFormatted.isEmpty ? "00:00" : elapsedFormatted
 
         return VStack(spacing: 12) {
             GeometryReader { geo in
@@ -169,9 +172,9 @@ public struct TVAudioPlayerView: View {
             .frame(height: 10)
 
             HStack {
-                Text(MediaFormatHelper.formatDuration(viewModel.currentTime))
+                Text(elapsedText)
                 Spacer()
-                if viewModel.duration > 0 {
+                if viewModel.duration.isFinite, viewModel.duration > 0 {
                     Text(MediaFormatHelper.formatDuration(viewModel.duration))
                 }
             }
@@ -188,12 +191,14 @@ public struct TVAudioPlayerView: View {
                 Image(systemName: "backward.end.fill")
             }
             .disabled(!viewModel.canGoPrevious)
+            .accessibilityLabel(Text(.Strings.videoPlayerControlPreviousVideo))
 
             Button {
                 viewModel.seekRelative(-15)
             } label: {
                 Image(systemName: "gobackward.15")
             }
+            .accessibilityLabel(Text(.Strings.videoPlayerControlBackward15))
 
             Button {
                 viewModel.togglePlayPause()
@@ -201,12 +206,14 @@ public struct TVAudioPlayerView: View {
                 Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
                     .font(.title2)
             }
+            .accessibilityLabel(Text(viewModel.isPlaying ? "Pause" : "Play"))
 
             Button {
                 viewModel.seekRelative(15)
             } label: {
                 Image(systemName: "goforward.15")
             }
+            .accessibilityLabel(Text(.Strings.videoPlayerControlForward15))
 
             Button {
                 viewModel.next()
@@ -214,6 +221,7 @@ public struct TVAudioPlayerView: View {
                 Image(systemName: "forward.end.fill")
             }
             .disabled(!viewModel.canGoNext)
+            .accessibilityLabel(Text(.Strings.videoPlayerControlNextVideo))
 
             Button {
                 viewModel.toggleShuffle()
@@ -222,6 +230,7 @@ public struct TVAudioPlayerView: View {
                     .foregroundStyle(viewModel.isShuffled ? Color.accentColor : Color.primary)
             }
             .disabled(!viewModel.hasMultipleTracks)
+            .accessibilityLabel(Text(.Strings.audioPlayerActionShuffle))
 
             Button {
                 viewModel.cycleRepeatMode()
@@ -229,6 +238,7 @@ public struct TVAudioPlayerView: View {
                 Image(systemName: viewModel.repeatMode.iconName)
                     .foregroundStyle(viewModel.repeatMode != .off ? Color.accentColor : Color.primary)
             }
+            .accessibilityLabel(Text(.Strings.audioPlayerActionRepeat))
 
             Button {
                 viewModel.toggleFavorite()
@@ -236,6 +246,11 @@ public struct TVAudioPlayerView: View {
                 Image(systemName: viewModel.isCurrentItemFavorite ? "heart.fill" : "heart")
                     .foregroundStyle(viewModel.isCurrentItemFavorite ? Color.red : Color.primary)
             }
+            .accessibilityLabel(Text(
+                viewModel.isCurrentItemFavorite
+                    ? .Strings.galleryActionRemoveFromFavorites
+                    : .Strings.galleryActionAddToFavorites
+            ))
 
             if viewModel.hasMultipleTracks {
                 Button {
@@ -243,6 +258,7 @@ public struct TVAudioPlayerView: View {
                 } label: {
                     Image(systemName: "list.bullet")
                 }
+                .accessibilityLabel(Text(.Strings.audioPlayerActionQueue))
             }
 
             Button {
@@ -251,6 +267,7 @@ public struct TVAudioPlayerView: View {
                 Text(viewModel.activeEngineKind == .native ? "AV" : "VLC")
                     .font(.callout.bold())
             }
+            .accessibilityLabel(Text(.Strings.audioPlayerActionEngine))
         }
         .buttonStyle(.bordered)
     }
