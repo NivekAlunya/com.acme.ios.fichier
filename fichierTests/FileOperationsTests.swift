@@ -8,6 +8,7 @@ import Foundation
 import Testing
 @testable import Fichier
 import FichierKit
+import UIKit
 
 @Suite("FileOperations Tests")
 final class FileOperationsTests {

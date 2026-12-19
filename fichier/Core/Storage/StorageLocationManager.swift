@@ -197,6 +197,7 @@ public final class StorageLocationManager {
     
     /// Persistence store handling SMB credentials and sandboxed folder bookmarks.
     let persistenceStore: StorageLocationPersistenceStore
+    var lifecycleObserverTasks: [Task<Void, Never>] = []
     
     /// Navigation coordinator handling root boundary checks, mutation revisions, and tree hierarchy derivation.
     public let navigationCoordinator: FolderNavigationCoordinator
@@ -241,6 +242,13 @@ public final class StorageLocationManager {
         Task {
             await refreshMediaCacheSize()
         }
+    }
+
+    isolated deinit {
+        for task in lifecycleObserverTasks {
+            task.cancel()
+        }
+        lifecycleObserverTasks.removeAll()
     }
     
     // MARK: - Select Unified Location

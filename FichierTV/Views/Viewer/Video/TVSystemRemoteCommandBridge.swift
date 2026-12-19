@@ -60,20 +60,36 @@ public final class TVSystemRemoteCommandBridge: TVRemoteCommandHandling {
         }
     }
 
-    public func updateNowPlaying(title: String, currentTime: Double, duration: Double, isPlaying: Bool) {
+    public func updateNowPlaying(
+        title: String,
+        currentTime: Double,
+        duration: Double,
+        isPlaying: Bool,
+        artworkImage: UIImage? = nil
+    ) {
         guard isActivated else { return }
 
         let safeCurrent = (currentTime.isFinite && !currentTime.isNaN) ? max(0, currentTime) : 0
         let safeDuration = (duration.isFinite && !duration.isNaN && duration > 0) ? duration : 0
 
-        let nowPlayingCenter = MPNowPlayingInfoCenter.default()
-        nowPlayingCenter.nowPlayingInfo = [
+        var info: [String: Any] = [
             MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyPlaybackDuration: safeDuration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: safeCurrent,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
         ]
+        if let artworkImage {
+            info[MPMediaItemPropertyArtwork] = Self.makeArtwork(for: artworkImage)
+        }
+
+        let nowPlayingCenter = MPNowPlayingInfoCenter.default()
+        nowPlayingCenter.nowPlayingInfo = info
         nowPlayingCenter.playbackState = isPlaying ? .playing : .paused
+    }
+
+    // MPMediaItemArtwork invokes its requestHandler off the main actor.
+    private nonisolated static func makeArtwork(for image: UIImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 
     public func deactivate() {

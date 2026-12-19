@@ -16,27 +16,29 @@ extension StorageLocationManager {
     ///
     /// To ensure the app maintains a lean memory footprint and complies with iOS memory budgets:
     /// - `didReceiveMemoryWarningNotification` flushes volatile RAM caches in `worker`.
-    /// - `didEnterBackgroundNotification` triggers a detached utility task to prune expired disk cache entries.
+    /// - `didEnterBackgroundNotification` triggers a utility task to prune expired disk cache entries.
     func setupLifecycleObservers() {
-        // Clear in-memory image caches on low memory warnings to prevent OOM terminations
-        NotificationCenter.default.addObserver(
-            forName: UIApplication.didReceiveMemoryWarningNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            guard let self else { return }
-            Task {
+        for task in lifecycleObserverTasks {
+            task.cancel()
+        }
+        lifecycleObserverTasks.removeAll()
+
+        let memoryTask = Task { @MainActor [weak self] in
+            let notifications = NotificationCenter.default.notifications(
+                named: UIApplication.didReceiveMemoryWarningNotification
+            )
+            for await _ in notifications {
+                guard let self, !Task.isCancelled else { break }
                 await self.worker.clearMemoryCache()
             }
         }
 
-        // Execute disk cache hygiene sweep when app transitions to background
-        NotificationCenter.default.addObserver(
-            forName: UIApplication.didEnterBackgroundNotification,
-            object: nil,
-            queue: .main
-        ) { _ in
-            Task { @MainActor in
+        let backgroundTask = Task { @MainActor [weak self] in
+            let notifications = NotificationCenter.default.notifications(
+                named: UIApplication.didEnterBackgroundNotification
+            )
+            for await _ in notifications {
+                guard self != nil, !Task.isCancelled else { break }
                 // Awaits the async sweep so the background assertion covers the whole run
                 // (the synchronous `performMaintenanceSweep()` only spawns a task and returns).
                 let sweep = Task.detached(priority: .utility) {
@@ -56,6 +58,8 @@ extension StorageLocationManager {
                 }
             }
         }
+
+        lifecycleObserverTasks = [memoryTask, backgroundTask]
     }
 
     // MARK: - Cache Management

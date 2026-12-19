@@ -102,6 +102,7 @@ Built natively for tvOS 18+ using **`FichierKit`** and Focus Engine ergonomics:
 - **SMB Server Shelf & Bonjour Form (`TVSharesRootView`, `TVServerFormView`)**: Horizontal card shelf with live reachability status badges (`Online` / `Offline` / `Connecting`), context menus & Play/Pause action sheets, Bonjour `_smb._tcp` discovery, and pre-save credential/share validation.
 - **Focused Media Browser (`TVMediaBrowserView`, `TVBrowserViewModel`)**: Photos authorization & limited-access guidance banner (`TVPhotosRootView`), 6-column portrait grid and detailed list views persisted per source, filename-first sorting (`Name`, `Date`, `Size`, `Type`), infinite pagination, and first-item focus restoration.
 - **Fullscreen TV Photo Viewer & Slideshow (`TVImageViewerView`)**: D-pad Left/Right browsing backed by multi-page lookahead pagination (`TVViewerPaginationContext`), Play/Pause slideshow toggle, and persisted interval/transition settings (`TVSlideshowSettingsView`).
+- **TV Audio Player (`TVAudioPlayerView`, `TVAudioPlayerViewModel`, `TVAudioQueueSheetView`)**: Dedicated Focus Engine audio player supporting native (`AVPlayerEngine`) and extended (`TVVLCPlayerEngine`) audio formats, folder queue browsing, shuffle, repeat (`off` / `all` / `one`), ±15s skip, favorites, and `MPNowPlayingInfoCenter` / Siri Remote Play/Pause integration.
 - **TV Video Player & Accelerated Long-Video Seeking (`TVVideoPlayerView`, `TVVideoPlayerViewModel`)**:
   - **Dual-Engine & System Remote Integration**: Runs `AVPlayerEngine` and `TVVLCPlayerEngine` with automatic fallback, `SMBStreamingServer` loopback HTTP streaming, and `MPNowPlayingInfoCenter` / `MPRemoteCommandCenter` hardware/CEC/IR integration (`TVSystemRemoteCommandBridge`).
   - **Chapters & Quick Jump (`TVVideoChaptersSheetView`, `TVVideoQuickJumpOption`)**: Instant percentage presets (`0%`, `25%`, `50%`, `75%`), relative long-jump pills (`-10 min`, `+10 min`, `+30 min`), and embedded chapter markers rendered on both the chapter sheet and scrubber track.
@@ -135,7 +136,7 @@ flowchart LR
 The repository adheres to two strict structural principles across both app targets:
 1. **One Definition (`class`, `struct`, `enum`, `actor`, `protocol`) = One File**:
    - **`fichier` (iOS / iPadOS)**: **131** modular Swift source files + **43** test/mock files (**234** Swift Testing `@Test` cases) in `fichierTests/`.
-   - **`FichierTV` (tvOS)**: **79** modular Swift source files + **31** test/mock files (**67** Swift Testing `@Test` cases) in `FichierTVTests/`.
+   - **`FichierTV` (tvOS)**: **85** modular Swift source files + **33** test/mock files (**76** Swift Testing `@Test` cases) in `FichierTVTests/`.
    - **`FichierKit` (Shared SPM Package)**: **179** Swift files (**137** library sources + **42** test/mock/fixture files, **193** Swift Testing `@Test` cases) located alongside the app at `../library/com.acme.swift.package.FichierKit`.
 2. **Pure Swift Concurrency**: Built on modern Swift concurrency (`actor`, `async/await`, `Task`, `@MainActor`, `Sendable`) with zero legacy locks (`NSLock`, `pthread_mutex`, `os_unfair_lock`, `DispatchSemaphore`) and minimal `Sendable` isolation bridges where Apple's C/Obj-C frameworks require dispatch queues.
 
@@ -145,7 +146,7 @@ The repository adheres to two strict structural principles across both app targe
 flowchart TD
     subgraph AppTargets["Xcode Targets (fichier.xcodeproj)"]
         IOS["fichier (iOS / iPadOS 26.6+)<br/>131 app files • 43 test/mock files"]
-        TV["FichierTV (tvOS 18.0+)<br/>79 app files • 31 test/mock files"]
+        TV["FichierTV (tvOS 18.0+)<br/>85 app files • 33 test/mock files"]
     end
 
     subgraph Packages["Swift Package Dependencies"]

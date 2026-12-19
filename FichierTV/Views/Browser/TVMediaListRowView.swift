@@ -10,6 +10,7 @@ import FichierKit
 public struct TVMediaListRowView: View {
     @Environment(\.fichierTheme) private var theme
     public let item: MediaSourceItem
+    public let siblingItems: [MediaSourceItem]
 
     @State private var mediaDetail: String?
 
@@ -26,8 +27,9 @@ public struct TVMediaListRowView: View {
         item.type == .video && VideoPlaybackStore.shared.isFinished(for: item)
     }
 
-    public init(item: MediaSourceItem) {
+    public init(item: MediaSourceItem, siblingItems: [MediaSourceItem] = []) {
         self.item = item
+        self.siblingItems = siblingItems
     }
 
     public var body: some View {
@@ -89,7 +91,7 @@ public struct TVMediaListRowView: View {
 
     @ViewBuilder
     private var leadingPreview: some View {
-        TVThumbnailView(item: item, targetSize: CGSize(width: 120, height: 80))
+        TVThumbnailView(item: item, targetSize: CGSize(width: 120, height: 80), siblingItems: siblingItems)
     }
 
     @ViewBuilder

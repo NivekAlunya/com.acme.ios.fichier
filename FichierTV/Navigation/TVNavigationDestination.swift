@@ -25,6 +25,13 @@ public enum TVNavigationDestination: Hashable, Sendable {
         pagination: TVViewerPaginationContext? = nil
     )
 
+    /// Pushes the dedicated audio player with the selected track and folder context.
+    case audioPlayer(
+        item: MediaSourceItem,
+        context: [MediaSourceItem],
+        pagination: TVViewerPaginationContext? = nil
+    )
+
     /// Presents the full-screen form to add a new SMB server.
     case addServer
 

@@ -10,13 +10,19 @@ import FichierKit
 public struct TVThumbnailView: View {
     public let item: MediaSourceItem
     public let targetSize: CGSize
+    public let siblingItems: [MediaSourceItem]
 
     @State private var thumbnailImage: UIImage?
     @State private var isLoading = false
 
-    public init(item: MediaSourceItem, targetSize: CGSize) {
+    public init(
+        item: MediaSourceItem,
+        targetSize: CGSize,
+        siblingItems: [MediaSourceItem] = []
+    ) {
         self.item = item
         self.targetSize = targetSize
+        self.siblingItems = siblingItems
     }
 
     public var body: some View {
@@ -209,6 +215,12 @@ public struct TVThumbnailView: View {
             } else {
                 return nil
             }
+        } else if item.type == .audio {
+            return await TVAudioCoverResolver.shared.resolveCoverImage(
+                for: item,
+                siblingItems: siblingItems,
+                targetSize: targetSize
+            )
         } else {
             return nil
         }

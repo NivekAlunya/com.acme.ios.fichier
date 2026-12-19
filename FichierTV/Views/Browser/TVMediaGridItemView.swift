@@ -28,6 +28,9 @@ public struct TVMediaGridItemView: View {
     /// Target media source item displayed in this grid cell.
     public let item: MediaSourceItem
 
+    /// Sibling items in the same directory used for audio cover-image matching.
+    public let siblingItems: [MediaSourceItem]
+
     /// Resolved lightweight media detail (video duration or image frame dimensions).
     @State private var mediaDetail: String?
 
@@ -60,12 +63,13 @@ public struct TVMediaGridItemView: View {
     /// Designated public initializer.
     ///
     /// - Parameter item: Target media source item.
-    public init(item: MediaSourceItem) {
+    public init(item: MediaSourceItem, siblingItems: [MediaSourceItem] = []) {
         self.item = item
+        self.siblingItems = siblingItems
     }
 
     public var body: some View {
-        TVThumbnailView(item: item, targetSize: CGSize(width: 420, height: 560))
+        TVThumbnailView(item: item, targetSize: CGSize(width: 420, height: 560), siblingItems: siblingItems)
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .background(Color.secondary.opacity(0.12))
