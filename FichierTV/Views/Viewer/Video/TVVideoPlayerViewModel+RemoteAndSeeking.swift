@@ -418,28 +418,13 @@ extension TVVideoPlayerViewModel {
     // MARK: - Button Row Navigation
 
     private func moveButtonFocus(forward: Bool) {
-        switch activeFocusedButton {
-        case .previous:
-            if forward { activeFocusedButton = .playPause }
-        case .playPause:
-            activeFocusedButton = forward ? .next : .previous
-        case .next:
-            activeFocusedButton = forward ? .chapters : .playPause
-        case .chapters:
-            activeFocusedButton = forward ? .tracks : .next
-        case .tracks:
-            activeFocusedButton = forward ? .speed : .chapters
-        case .speed:
-            activeFocusedButton = forward ? (activeEngineKind == .native ? .pip : .favorite) : .tracks
-        case .pip:
-            activeFocusedButton = forward ? .favorite : .speed
-        case .favorite:
-            activeFocusedButton = forward ? .switchEngine : (activeEngineKind == .native ? .pip : .speed)
-        case .switchEngine:
-            if !forward {
-                activeFocusedButton = .favorite
-            }
-        }
+        let order: [TVVideoPlayerButtonKind] = activeEngineKind == .native
+            ? [.previous, .playPause, .next, .chapters, .tracks, .speed, .pip, .favorite, .switchEngine]
+            : [.previous, .playPause, .next, .chapters, .tracks, .speed, .favorite, .switchEngine]
+        guard let index = order.firstIndex(of: activeFocusedButton) else { return }
+        let nextIndex = index + (forward ? 1 : -1)
+        guard order.indices.contains(nextIndex) else { return }
+        activeFocusedButton = order[nextIndex]
     }
 
     private func activateFocusedButton() {

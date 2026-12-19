@@ -441,54 +441,57 @@ public final class TVBrowserViewModel {
                 await ThumbnailPrefetchCoordinator.shared.waitUntilIdleForBackground()
                 guard !Task.isCancelled, generation == self.loadGeneration else { return }
 
-                if item.type == .image {
-                    if let sourceID = item.sourceID, let share = item.smbShare, let path = item.smbPath {
-                        let alreadyCached = await SMBImageLoader.shared.hasCachedThumbnail(
-                            sourceID: sourceID,
-                            share: share,
-                            path: path,
-                            fileName: item.name,
-                            fileSize: item.size,
-                            modifiedDate: item.modifiedDate,
-                            targetSize: targetSize
-                        )
-                        if alreadyCached { continue }
-                        _ = await SMBImageLoader.shared.loadThumbnail(
-                            sourceID: sourceID,
-                            share: share,
-                            path: path,
-                            fileName: item.name,
-                            fileSize: item.size,
-                            modifiedDate: item.modifiedDate,
-                            targetSize: targetSize
-                        )
-                    }
-                } else if item.type == .video {
-                    if let sourceID = item.sourceID, let share = item.smbShare, let path = item.smbPath {
-                        let alreadyCached = await SMBVideoThumbnailLoader.shared.hasCachedThumbnail(
-                            sourceID: sourceID,
-                            share: share,
-                            path: path,
-                            fileName: item.name,
-                            fileSize: item.size,
-                            modifiedDate: item.modifiedDate,
-                            targetSize: targetSize
-                        )
-                        if alreadyCached { continue }
-                        _ = await SMBVideoThumbnailLoader.shared.loadThumbnail(
-                            sourceID: sourceID,
-                            share: share,
-                            path: path,
-                            fileName: item.name,
-                            fileSize: item.size,
-                            modifiedDate: item.modifiedDate,
-                            targetSize: targetSize,
-                            itemID: item.id
-                        )
-                    }
-                }
+                await Self.prefetchThumbnailIfNeeded(for: item, targetSize: targetSize)
                 try? await Task.sleep(for: .milliseconds(50))
             }
+        }
+    }
+
+    private nonisolated static func prefetchThumbnailIfNeeded(for item: MediaSourceItem, targetSize: CGSize) async {
+        guard let sourceID = item.sourceID, let share = item.smbShare, let path = item.smbPath else {
+            return
+        }
+        if item.type == .image {
+            let alreadyCached = await SMBImageLoader.shared.hasCachedThumbnail(
+                sourceID: sourceID,
+                share: share,
+                path: path,
+                fileName: item.name,
+                fileSize: item.size,
+                modifiedDate: item.modifiedDate,
+                targetSize: targetSize
+            )
+            guard !alreadyCached else { return }
+            _ = await SMBImageLoader.shared.loadThumbnail(
+                sourceID: sourceID,
+                share: share,
+                path: path,
+                fileName: item.name,
+                fileSize: item.size,
+                modifiedDate: item.modifiedDate,
+                targetSize: targetSize
+            )
+        } else if item.type == .video {
+            let alreadyCached = await SMBVideoThumbnailLoader.shared.hasCachedThumbnail(
+                sourceID: sourceID,
+                share: share,
+                path: path,
+                fileName: item.name,
+                fileSize: item.size,
+                modifiedDate: item.modifiedDate,
+                targetSize: targetSize
+            )
+            guard !alreadyCached else { return }
+            _ = await SMBVideoThumbnailLoader.shared.loadThumbnail(
+                sourceID: sourceID,
+                share: share,
+                path: path,
+                fileName: item.name,
+                fileSize: item.size,
+                modifiedDate: item.modifiedDate,
+                targetSize: targetSize,
+                itemID: item.id
+            )
         }
     }
 }

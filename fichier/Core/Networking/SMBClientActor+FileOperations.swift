@@ -74,43 +74,7 @@ extension SMBClientActor {
         guard !items.isEmpty else { return }
 
         let destShare = destinationFolder.shareName
-        let destPath = destinationFolder.smbRelativePath
-
-        // Pre-flight check: all items must belong to the same connection and share as destination
-        for item in items {
-            guard item.locationID == destinationFolder.locationID,
-                  item.shareName == destShare else {
-                throw FileOperationError.unsupportedStorage
-            }
-        }
-
-        var plannedMoves: [(fromPath: String, toPath: String, item: MediaItem)] = []
-        var plannedTargets = Set<String>()
-
-        for item in items {
-            let sourcePath = item.smbRelativePath
-
-            // Cannot move directory into itself or descendant
-            if item.isDirectory {
-                if destPath == sourcePath || destPath.hasPrefix(sourcePath + "/") {
-                    throw FileOperationError.cannotMoveIntoSelf
-                }
-            }
-
-            // Skip if already in destination
-            let sourceParent = (sourcePath as NSString).deletingLastPathComponent
-            let normalizedParent = (sourceParent == "." ? "" : sourceParent)
-            if normalizedParent == destPath {
-                continue
-            }
-
-            let targetPath = destPath.isEmpty ? item.name : "\(destPath)/\(item.name)"
-            if plannedTargets.contains(targetPath) {
-                throw FileOperationError.itemAlreadyExists(item.name)
-            }
-            plannedTargets.insert(targetPath)
-            plannedMoves.append((sourcePath, targetPath, item))
-        }
+        let plannedMoves = try Self.planMoves(for: items, to: destinationFolder)
 
         for move in plannedMoves {
             try Task.checkCancellation()
@@ -127,6 +91,45 @@ extension SMBClientActor {
         if !pathOnlyItems.isEmpty {
             await MediaCacheManager.shared.invalidateThumbnailCache(for: pathOnlyItems)
         }
+    }
+
+    private static func planMoves(
+        for items: [MediaItem],
+        to destinationFolder: MediaItem
+    ) throws -> [(fromPath: String, toPath: String, item: MediaItem)] {
+        let destShare = destinationFolder.shareName
+        let destPath = destinationFolder.smbRelativePath
+
+        for item in items {
+            guard item.locationID == destinationFolder.locationID,
+                  item.shareName == destShare else {
+                throw FileOperationError.unsupportedStorage
+            }
+        }
+
+        var plannedMoves: [(fromPath: String, toPath: String, item: MediaItem)] = []
+        var plannedTargets = Set<String>()
+
+        for item in items {
+            let sourcePath = item.smbRelativePath
+            if item.isDirectory, destPath == sourcePath || destPath.hasPrefix(sourcePath + "/") {
+                throw FileOperationError.cannotMoveIntoSelf
+            }
+
+            let sourceParent = (sourcePath as NSString).deletingLastPathComponent
+            let normalizedParent = (sourceParent == "." ? "" : sourceParent)
+            if normalizedParent == destPath {
+                continue
+            }
+
+            let targetPath = destPath.isEmpty ? item.name : "\(destPath)/\(item.name)"
+            if plannedTargets.contains(targetPath) {
+                throw FileOperationError.itemAlreadyExists(item.name)
+            }
+            plannedTargets.insert(targetPath)
+            plannedMoves.append((sourcePath, targetPath, item))
+        }
+        return plannedMoves
     }
 
     /// Renames a file or directory within its parent directory on an SMB share.
