@@ -210,7 +210,7 @@ public struct TVMediaBrowserView: View {
             ) {
                 ForEach(viewModel.items) { item in
                     NavigationLink(value: destination(for: item, in: viewModel)) {
-                        TVMediaGridItemView(item: item)
+                        TVMediaGridItemView(item: item, siblingItems: viewModel.items)
                     }
                     .buttonStyle(TVMediaCardButtonStyle())
                     .focused($focusedTarget, equals: .item(item.id))
@@ -239,7 +239,7 @@ public struct TVMediaBrowserView: View {
             LazyVStack(spacing: 16) {
                 ForEach(viewModel.items) { item in
                     NavigationLink(value: destination(for: item, in: viewModel)) {
-                        TVMediaListRowView(item: item)
+                        TVMediaListRowView(item: item, siblingItems: viewModel.items)
                     }
                     .buttonStyle(.card)
                     .focused($focusedTarget, equals: .item(item.id))
@@ -483,8 +483,14 @@ public struct TVMediaBrowserView: View {
                 context: viewModel.items,
                 pagination: viewModel.paginationContext
             )
-        case .video, .audio:
+        case .video:
             return .videoPlayer(
+                item: item,
+                context: viewModel.items,
+                pagination: viewModel.paginationContext
+            )
+        case .audio:
+            return .audioPlayer(
                 item: item,
                 context: viewModel.items,
                 pagination: viewModel.paginationContext

@@ -59,6 +59,8 @@ public struct TVRootMediaBrowserView: View {
                     TVImageViewerView(initialItem: item, items: context, paginationContext: pagination)
                 case .videoPlayer(let item, let context, let pagination):
                     TVVideoPlayerView(initialItem: item, videos: context, paginationContext: pagination)
+                case .audioPlayer(let item, let context, _):
+                    TVAudioPlayerView(initialItem: item, tracks: context)
                 case .addServer:
                     TVServerFormView(mode: .add)
                 case .editServer(let server):
