@@ -157,8 +157,12 @@ public struct PictureDetailView: View {
                     currentImage: viewModel.currentImage,
                     currentName: viewModel.currentItem.name,
                     onPrevious: { goToPreviousStoppingSlideshowIfNeeded() },
-                    onNext: { withAnimation(viewModel.isPlayingSlideshow ? .easeInOut(duration: 0.8) : .default) { goToNext() } },
+                    onNext: {
+                        viewModel.scheduleAutoHideControls()
+                        withAnimation(viewModel.isPlayingSlideshow ? .easeInOut(duration: 0.8) : .default) { goToNext() }
+                    },
                     onShowInfo: {
+                        viewModel.scheduleAutoHideControls()
                         Task {
                             if viewModel.activeMetadata == nil {
                                 self.viewModel.activeMetadata = await viewModel.manager.fetchMetadata(for: viewModel.currentItem)
@@ -168,9 +172,11 @@ public struct PictureDetailView: View {
                     },
                     onToggleFavorite: {
                         FavoritesManager.shared.toggleFavorite(viewModel.currentItem)
+                        viewModel.scheduleAutoHideControls()
                     },
                     onSaveToCameraRoll: {
                         isConfirmingSaveToPhotos = true
+                        viewModel.scheduleAutoHideControls()
                     }
                 )
                 .padding(.bottom, 20)
