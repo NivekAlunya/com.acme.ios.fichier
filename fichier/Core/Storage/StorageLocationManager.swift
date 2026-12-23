@@ -360,8 +360,6 @@ public final class StorageLocationManager {
             if let remembered = lastSelectedFolderPerLocation[locID],
                albums.contains(where: { $0.id == remembered.id }) || remembered.id == rootWithChildren.id {
                 await selectAndLoadFolder(remembered)
-            } else if let firstAlbum = albums.first {
-                await selectAndLoadFolder(firstAlbum)
             } else {
                 await selectAndLoadFolder(rootWithChildren)
             }
@@ -485,9 +483,7 @@ public final class StorageLocationManager {
             rootWithChildren.children = albums.isEmpty ? nil : albums
             self.folderTree = [rootWithChildren]
             self.isLoading = false
-            if let target = selectedFolder ?? albums.first {
-                await selectAndLoadFolder(target)
-            }
+            await selectAndLoadFolder(selectedFolder ?? rootWithChildren)
         } catch {
             self.errorMessage = error.localizedDescription
             self.isLoading = false

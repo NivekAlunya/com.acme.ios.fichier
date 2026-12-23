@@ -417,7 +417,7 @@ public struct MediaBrowserSplitView: View {
                 } else {
                     navigation.preferredCompactColumn = .sidebar
                 }
-            } else if let root = navigation.rootFolder ?? storageManager.folderTree.first ?? storageManager.selectedFolder {
+            } else if let root = storageManager.folderTree.first ?? navigation.rootFolder ?? storageManager.selectedFolder {
                 navigation.openRootFolder(root)
                 Task {
                     if storageManager.loadedFolderID != root.id {
@@ -442,8 +442,12 @@ public struct MediaBrowserSplitView: View {
                 if location.kind == .smb {
                     // Keep sidebar focused so the expanded shares list is immediately visible
                     navigation.preferredCompactColumn = .sidebar
-                } else if let root = storageManager.selectedFolder ?? storageManager.folderTree.first {
-                    navigation.openRootFolder(root)
+                } else if let target = storageManager.selectedFolder ?? storageManager.folderTree.first {
+                    navigation.openFolderFromSidebar(
+                        target,
+                        coordinator: storageManager.navigationCoordinator,
+                        in: storageManager.folderTree
+                    )
                 } else {
                     navigation.preferredCompactColumn = .sidebar
                 }
