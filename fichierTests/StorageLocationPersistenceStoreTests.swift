@@ -25,7 +25,7 @@ final class StorageLocationPersistenceStoreTests {
     }
 
     deinit {
-        testDefaults.removePersistentDomain(forName: suiteName)
+        UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
     }
 
     @Test("Empty defaults return no saved SMB connections")
