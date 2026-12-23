@@ -24,6 +24,7 @@ actor MockSMBClient: SMBClientProtocol {
     private(set) var listDirectoryCalls: [String] = []
     private(set) var listDirectoryPageCalls: [MockSMBDirectoryPageCall] = []
     private(set) var readFileCalls: [String] = []
+    private(set) var readFileMaxBytes: [Int64?] = []
     private(set) var disconnectCalls: Int = 0
     private(set) var disconnectObservedCancelled: [Bool] = []
     private(set) var createdDirectories: [(share: String, path: String)] = []
@@ -366,6 +367,7 @@ actor MockSMBClient: SMBClientProtocol {
     func readFileData(share: String, path: String, maxBytes: Int64?) async throws -> Data {
         let key = Self.normalizedKey(share: share, path: path)
         readFileCalls.append(key)
+        readFileMaxBytes.append(maxBytes)
 
         if armedReadGates.contains(key) {
             startedReadGates.insert(key)

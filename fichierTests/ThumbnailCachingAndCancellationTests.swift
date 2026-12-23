@@ -238,5 +238,42 @@ struct ThumbnailCachingAndCancellationTests {
         #expect(worker.getCachedThumbnail(forKey: "mem_warn_key" as NSString) == nil)
         _ = manager
     }
+
+    @Test("fetchFullImage enforces maxFullImageDownloadBytes on readFileData and skips oversized items")
+    func fetchFullImageEnforcesDownloadByteCap() async {
+        let pngData = makeTestPNGData()
+        let fileKey = "Media/Folder/full.png"
+        let client = MockSMBClient(
+            shares: ["Media"],
+            directoryContents: [:],
+            fileData: [fileKey: pngData]
+        )
+        let (manager, defaults, suiteName) = await makeManager(client: client)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let oversizedItem = MediaItem(
+            locationID: "alice@nas.local",
+            name: "huge.dng",
+            rootName: "Media",
+            path: "/Folder/huge.dng",
+            isDirectory: false,
+            size: SMBImageLoader.maxFullImageDownloadBytes + 1
+        )
+        let oversizedResult = await manager.clientActor.fetchFullImage(for: oversizedItem)
+        #expect(oversizedResult == nil)
+        #expect(await client.readFileCalls.isEmpty)
+
+        let normalItem = MediaItem(
+            locationID: "alice@nas.local",
+            name: "full.png",
+            rootName: "Media",
+            path: "/Folder/full.png",
+            isDirectory: false,
+            size: Int64(pngData.count)
+        )
+        let normalResult = await manager.clientActor.fetchFullImage(for: normalItem)
+        #expect(normalResult != nil)
+        #expect(await client.readFileMaxBytes == [SMBImageLoader.maxFullImageDownloadBytes])
+    }
 }
 #endif

@@ -105,7 +105,7 @@ extension SMBClientActor {
             SMBImageLoader.decodeDownsampledImage(
                 from: data,
                 maxPixelSize: MediaCacheManager.standardThumbnailDimension
-            ) ?? AnimatedImageDecoder.decode(from: data)
+            )
         }.value
 
         if let image {
@@ -327,7 +327,7 @@ extension SMBClientActor {
 
     // MARK: - Full Image & EXIF Metadata Fetching
 
-    /// Downloads the full-resolution picture, decoding and caching it in `fullImageCache` for slideshow presentation.
+    /// Downloads the full-resolution picture within size and decode bounds for slideshow presentation.
     func fetchFullImage(for item: MediaItem) async -> UIImage? {
         if Task.isCancelled || item.isVideo { return nil }
 
@@ -336,11 +336,20 @@ extension SMBClientActor {
             return cached
         }
 
+        if item.size > SMBImageLoader.maxFullImageDownloadBytes {
+            logw("Skipping full image exceeding \(SMBImageLoader.maxFullImageDownloadBytes) bytes")
+            return nil
+        }
+
         guard let client, !Task.isCancelled else { return nil }
 
         do {
-            let data = try await client.readFileData(share: item.shareName, path: item.smbRelativePath, maxBytes: nil)
-            if Task.isCancelled { return nil }
+            let data = try await client.readFileData(
+                share: item.shareName,
+                path: item.smbRelativePath,
+                maxBytes: SMBImageLoader.maxFullImageDownloadBytes
+            )
+            if Task.isCancelled || data.isEmpty { return nil }
 
             // Ensure metadata is cached from downloaded full image bytes
             if metadataCache.object(forKey: item.id as NSString) == nil {
@@ -349,15 +358,11 @@ extension SMBClientActor {
             }
 
             let decodedImage = await Task.detached(priority: .userInitiated) { () -> UIImage? in
-                AnimatedImageDecoder.decode(from: data)
+                AnimatedImageDecoder.decode(from: data, maxPixelSize: 3840)
             }.value
             guard let image = decodedImage else { return nil }
 
-            let widthInPixels = image.size.width * image.scale
-            let heightInPixels = image.size.height * image.scale
-            let pixelCost = Int(widthInPixels * heightInPixels * 4.0)
-
-            fullImageCache.setObject(image, forKey: cacheKey, cost: max(data.count, pixelCost))
+            fullImageCache.setObject(image, forKey: cacheKey, cost: max(data.count, image.estimatedDecodedByteCost))
             return image
         } catch {
             if !Task.isCancelled {
@@ -406,8 +411,12 @@ extension SMBClientActor {
                 }
             }
 
-            if Task.isCancelled { return nil }
-            let data = try await client.readFileData(share: item.shareName, path: item.smbRelativePath, maxBytes: nil)
+            if Task.isCancelled || item.size > SMBImageLoader.maxFullImageDownloadBytes { return nil }
+            let data = try await client.readFileData(
+                share: item.shareName,
+                path: item.smbRelativePath,
+                maxBytes: SMBImageLoader.maxFullImageDownloadBytes
+            )
             if Task.isCancelled { return nil }
             let meta = ImageMetadataExtractor.extract(from: data, fileName: item.name, fileSize: item.formattedSize)
             metadataCache.setObject(PictureEXIFBox(meta), forKey: cacheKey)
