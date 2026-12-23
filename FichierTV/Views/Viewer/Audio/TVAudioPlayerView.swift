@@ -11,6 +11,7 @@ import FichierKit
 public struct TVAudioPlayerView: View {
     @State private var viewModel: TVAudioPlayerViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.fichierTheme) private var theme
 
     public init(
         initialItem: MediaSourceItem,
@@ -227,7 +228,7 @@ public struct TVAudioPlayerView: View {
                 viewModel.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
-                    .foregroundStyle(viewModel.isShuffled ? Color.accentColor : Color.primary)
+                    .foregroundStyle(viewModel.isShuffled ? theme.playerAccent : Color.primary)
             }
             .disabled(!viewModel.hasMultipleTracks)
             .accessibilityLabel(Text(.Strings.audioPlayerActionShuffle))
@@ -236,7 +237,7 @@ public struct TVAudioPlayerView: View {
                 viewModel.cycleRepeatMode()
             } label: {
                 Image(systemName: viewModel.repeatMode.iconName)
-                    .foregroundStyle(viewModel.repeatMode != .off ? Color.accentColor : Color.primary)
+                    .foregroundStyle(viewModel.repeatMode != .off ? theme.playerAccent : Color.primary)
             }
             .accessibilityLabel(Text(.Strings.audioPlayerActionRepeat))
 

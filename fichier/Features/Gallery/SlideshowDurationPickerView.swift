@@ -4,9 +4,11 @@
 //
 
 import SwiftUI
+import FichierKit
 
 /// Reusable picker view for configuring slideshow slide durations.
 struct SlideshowDurationPickerView: View {
+    @Environment(\.fichierTheme) private var theme
     @Binding var selection: Double
 
     var body: some View {
@@ -18,5 +20,7 @@ struct SlideshowDurationPickerView: View {
             Text(.Strings.slideshowDurationFifteenSeconds).tag(15.0)
             Text(.Strings.slideshowDurationThirtySeconds).tag(30.0)
         }
+        .tint(theme.accent)
+        .id(theme.id)
     }
 }

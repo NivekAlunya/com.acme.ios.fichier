@@ -88,7 +88,7 @@ struct FolderTreeNodeView: View {
         if node.locationID == StorageLocation.photosLocationID {
             return isSelected ? .pink : .secondary
         }
-        return isSelected ? theme.accent : .accentColor
+        return theme.accent
     }
     
     /// Display name of the folder node, using "/" for the root container level.

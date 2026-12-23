@@ -338,7 +338,7 @@ public struct LocationsSidebarView: View {
     private func shareRow(for share: MediaItem) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "externaldrive.connected.to.line.below")
-                .foregroundColor(isShareSelected(share) ? .accentColor : .secondary)
+                .foregroundColor(isShareSelected(share) ? theme.accent : .secondary)
                 .font(.body)
                 .frame(width: 20)
 
@@ -353,7 +353,7 @@ public struct LocationsSidebarView: View {
             if isShareSelected(share) {
                 Image(systemName: "checkmark")
                     .font(.caption.weight(.bold))
-                    .foregroundColor(.accentColor)
+                    .foregroundColor(theme.accent)
             }
         }
         .padding(.leading, 32)
