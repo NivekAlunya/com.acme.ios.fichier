@@ -260,13 +260,17 @@ public actor LocalStorageActor {
         let targetDimension = MediaCacheManager.standardThumbnailDimension
         if item.isVideo {
             if let thumb = await MediaCacheManager.shared.generateVideoThumbnail(from: url, maxDimension: targetDimension) {
-                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                Task(priority: .utility) {
+                    await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                }
                 return thumb
             }
             return nil
         } else if item.isPDF {
             if let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: url, maxDimension: targetDimension) {
-                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                Task(priority: .utility) {
+                    await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                }
                 return thumb
             }
             return nil
@@ -276,7 +280,9 @@ public actor LocalStorageActor {
             guard let thumb = SMBImageLoader.decodeDownsampledImage(from: url, maxPixelSize: targetDimension) else {
                 return nil
             }
-            await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+            Task(priority: .utility) {
+                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+            }
             return thumb
         }
     }

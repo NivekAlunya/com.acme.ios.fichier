@@ -102,18 +102,17 @@ extension SMBClientActor {
         memoryCacheKey: NSString
     ) async -> UIImage? {
         let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
-            guard let decoded = SMBImageLoader.decodeDownsampledImage(
+            SMBImageLoader.decodeDownsampledImage(
                 from: data,
                 maxPixelSize: MediaCacheManager.standardThumbnailDimension
-            ) ?? AnimatedImageDecoder.decode(from: data) else {
-                return nil
-            }
-            MediaCacheManager.shared.saveThumbnail(decoded, for: diskKey)
-            return decoded
+            ) ?? AnimatedImageDecoder.decode(from: data)
         }.value
 
         if let image {
             cacheThumbnail(image, forKey: memoryCacheKey)
+            Task(priority: .utility) {
+                await MediaCacheManager.shared.saveThumbnailAsync(image, for: diskKey)
+            }
         }
         return image
     }
@@ -155,7 +154,9 @@ extension SMBClientActor {
             if !prefixData.isEmpty,
                let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: prefixData, maxDimension: maxDimension) {
                 cacheThumbnail(thumb, forKey: memoryCacheKey)
-                MediaCacheManager.shared.saveThumbnail(thumb, for: diskKey)
+                Task(priority: .utility) {
+                    await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                }
                 return thumb
             }
         } catch {
@@ -230,7 +231,9 @@ extension SMBClientActor {
         ) {
             let memoryCacheKey = "\(item.id)_thumb" as NSString
             cacheThumbnail(thumb, forKey: memoryCacheKey)
-            MediaCacheManager.shared.saveThumbnail(thumb, for: diskKey)
+            Task(priority: .utility) {
+                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+            }
         }
 
         return localURL
@@ -253,7 +256,9 @@ extension SMBClientActor {
         if let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: localURL, maxDimension: MediaCacheManager.standardThumbnailDimension) {
             let memoryCacheKey = "\(item.id)_thumb" as NSString
             cacheThumbnail(thumb, forKey: memoryCacheKey)
-            MediaCacheManager.shared.saveThumbnail(thumb, for: diskKey)
+            Task(priority: .utility) {
+                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+            }
         }
 
         return localURL

@@ -125,7 +125,9 @@ extension StorageLocationManager {
     ) async {
         worker.cacheThumbnail(thumb, forKey: "\(item.id)_thumb" as NSString)
         if let diskKey {
-            await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+            Task(priority: .utility) {
+                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+            }
         }
         if linkFolder {
             MediaCacheManager.shared.linkFolderIcon(
@@ -331,10 +333,9 @@ extension StorageLocationManager {
             return nil
         }
 
-        // Fast-Path Prefix Read (Linearized / Web-Optimized PDFs)
+        // Fast-Path Prefix Read (Linearized / Web-Optimized PDFs; worker already schedules disk save).
         if let fastThumb = await worker.fetchPDFPrefixThumbnail(for: item, maxDimension: maxDimension) {
             worker.cacheThumbnail(fastThumb, forKey: memoryCacheKey)
-            await MediaCacheManager.shared.saveThumbnailAsync(fastThumb, for: diskKey)
             return fastThumb
         }
         guard !Task.isCancelled else { return nil }
@@ -349,7 +350,9 @@ extension StorageLocationManager {
                 diskKey: diskKey
             ) {
                 worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
-                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                Task(priority: .utility) {
+                    await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                }
                 return thumb
             }
         }
@@ -371,7 +374,9 @@ extension StorageLocationManager {
             let localURL = MediaCacheManager.shared.localDocumentURL(for: item)
             if let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: localURL, maxDimension: maxDimension) {
                 worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
-                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                Task(priority: .utility) {
+                    await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                }
                 return thumb
             }
         }
@@ -436,9 +441,11 @@ extension StorageLocationManager {
             return
         }
         
-        // Persist to disk and RAM
-        await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+        // Store in RAM immediately and persist to disk in background.
         worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
+        Task(priority: .utility) {
+            await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+        }
         
         // Trigger SwiftUI observation update for this item
         thumbnailVersions[item.id, default: 0] += 1
