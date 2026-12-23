@@ -304,6 +304,15 @@ public struct PictureDetailView: View {
         .onAppear {
             AppKeyboardDismissal.dismiss()
         }
+        .task {
+            let warnings = NotificationCenter.default.notifications(
+                named: UIApplication.didReceiveMemoryWarningNotification
+            )
+            for await _ in warnings {
+                guard !Task.isCancelled else { break }
+                viewModel.handleMemoryWarning()
+            }
+        }
         .onDisappear {
             pendingPreviousTask?.cancel()
             pendingPreviousTask = nil

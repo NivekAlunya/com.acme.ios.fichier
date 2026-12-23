@@ -15,7 +15,7 @@ extension StorageLocationManager {
     /// Registers system observers for memory warnings and background transitions.
     ///
     /// To ensure the app maintains a lean memory footprint and complies with iOS memory budgets:
-    /// - `didReceiveMemoryWarningNotification` flushes volatile RAM caches in `worker`.
+    /// - `didReceiveMemoryWarningNotification` flushes volatile RAM caches across `worker` and shared loaders.
     /// - `didEnterBackgroundNotification` triggers a utility task to prune expired disk cache entries.
     func setupLifecycleObservers() {
         for task in lifecycleObserverTasks {
@@ -29,7 +29,7 @@ extension StorageLocationManager {
             )
             for await _ in notifications {
                 guard let self, !Task.isCancelled else { break }
-                await self.worker.clearMemoryCache()
+                await self.clearMemoryCache()
             }
         }
 
@@ -64,9 +64,12 @@ extension StorageLocationManager {
 
     // MARK: - Cache Management
 
-    /// Flushes in-memory folder and thumbnail caches from the underlying worker actor.
+    /// Flushes in-memory caches across the active worker and shared `FichierKit` thumbnail loaders.
     public func clearMemoryCache() async {
         await worker.clearMemoryCache()
+        await SMBImageLoader.shared.clearCache()
+        await SMBVideoThumbnailLoader.shared.clearCache()
+        await PhotoThumbnailLoader.shared.clearCache()
     }
 
     // MARK: - Saved Connections Persistence

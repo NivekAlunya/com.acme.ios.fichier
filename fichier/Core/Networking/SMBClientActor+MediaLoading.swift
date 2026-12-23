@@ -79,7 +79,7 @@ extension SMBClientActor {
             return cached
         }
         if let diskCached = MediaCacheManager.shared.getThumbnail(for: diskKey) {
-            thumbnailCache.setObject(diskCached, forKey: memoryCacheKey)
+            cacheThumbnail(diskCached, forKey: memoryCacheKey)
             return diskCached
         }
         return nil
@@ -113,7 +113,7 @@ extension SMBClientActor {
         }.value
 
         if let image {
-            thumbnailCache.setObject(image, forKey: memoryCacheKey)
+            cacheThumbnail(image, forKey: memoryCacheKey)
         }
         return image
     }
@@ -136,7 +136,7 @@ extension SMBClientActor {
 
         // 2. Persistent On-Disk Cache check
         if let diskCached = MediaCacheManager.shared.getThumbnail(for: diskKey) {
-            thumbnailCache.setObject(diskCached, forKey: memoryCacheKey)
+            cacheThumbnail(diskCached, forKey: memoryCacheKey)
             return diskCached
         }
 
@@ -154,7 +154,7 @@ extension SMBClientActor {
             let prefixData = try await client.readFileData(share: item.shareName, path: item.smbRelativePath, maxBytes: prefixLength)
             if !prefixData.isEmpty,
                let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: prefixData, maxDimension: maxDimension) {
-                thumbnailCache.setObject(thumb, forKey: memoryCacheKey)
+                cacheThumbnail(thumb, forKey: memoryCacheKey)
                 MediaCacheManager.shared.saveThumbnail(thumb, for: diskKey)
                 return thumb
             }
@@ -229,7 +229,7 @@ extension SMBClientActor {
             preferredTime: MediaCacheManager.defaultVideoThumbnailTime
         ) {
             let memoryCacheKey = "\(item.id)_thumb" as NSString
-            thumbnailCache.setObject(thumb, forKey: memoryCacheKey)
+            cacheThumbnail(thumb, forKey: memoryCacheKey)
             MediaCacheManager.shared.saveThumbnail(thumb, for: diskKey)
         }
 
@@ -252,7 +252,7 @@ extension SMBClientActor {
         let diskKey = MediaCacheManager.shared.thumbnailKey(for: item)
         if let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: localURL, maxDimension: MediaCacheManager.standardThumbnailDimension) {
             let memoryCacheKey = "\(item.id)_thumb" as NSString
-            thumbnailCache.setObject(thumb, forKey: memoryCacheKey)
+            cacheThumbnail(thumb, forKey: memoryCacheKey)
             MediaCacheManager.shared.saveThumbnail(thumb, for: diskKey)
         }
 

@@ -180,7 +180,7 @@ extension SMBClientActor {
         let oldMemoryKey = "\(item.id)_thumb" as NSString
         let newMemoryKey = "\(renamedItem.id)_thumb" as NSString
         if let cachedThumb = thumbnailCache.object(forKey: oldMemoryKey) {
-            thumbnailCache.setObject(cachedThumb, forKey: newMemoryKey)
+            cacheThumbnail(cachedThumb, forKey: newMemoryKey)
             thumbnailCache.removeObject(forKey: oldMemoryKey)
         }
         fullImageCache.removeObject(forKey: "\(item.id)_full" as NSString)

@@ -206,5 +206,37 @@ struct ThumbnailCachingAndCancellationTests {
         #expect(result == nil)
         #expect(await client.readFileCalls.isEmpty)
     }
+
+    @Test("SMBClientActor thumbnailCache enforces finite count and byte cost limits")
+    func thumbnailCacheIsBounded() {
+        let worker = SMBClientActor()
+        #expect(worker.thumbnailCache.countLimit == 180)
+        #expect(worker.thumbnailCache.totalCostLimit > 0)
+        #expect(worker.thumbnailCache.totalCostLimit <= 64 * 1024 * 1024)
+    }
+
+    @Test("Memory warning notification clears worker thumbnailCache")
+    func memoryWarningClearsWorkerThumbnailCache() async {
+        let worker = SMBClientActor()
+        let manager = StorageLocationManager(worker: worker)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 16)).image { ctx in
+            UIColor.systemRed.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 16, height: 16))
+        }
+        worker.cacheThumbnail(image, forKey: "mem_warn_key" as NSString)
+        #expect(worker.getCachedThumbnail(forKey: "mem_warn_key" as NSString) != nil)
+
+        // Allow the observer Task spawned in init() to subscribe before posting.
+        await Task.yield()
+        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        for _ in 0..<50 {
+            if worker.getCachedThumbnail(forKey: "mem_warn_key" as NSString) == nil {
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(worker.getCachedThumbnail(forKey: "mem_warn_key" as NSString) == nil)
+        _ = manager
+    }
 }
 #endif

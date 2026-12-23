@@ -5,6 +5,7 @@
 //
 
 import UIKit
+import FichierKit
 
 /// Bounded in-memory image cache with cost-based eviction to prevent OOM crashes during photo browsing.
 ///
@@ -25,8 +26,7 @@ public final class SlideImageCache: @unchecked Sendable {
         }
         set {
             if let newValue {
-                let cost = Int(newValue.size.width * newValue.size.height * 4)
-                storage.setObject(newValue, forKey: id as NSString, cost: cost)
+                storage.setObject(newValue, forKey: id as NSString, cost: newValue.estimatedDecodedByteCost)
             } else {
                 storage.removeObject(forKey: id as NSString)
             }

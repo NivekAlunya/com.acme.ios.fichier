@@ -29,6 +29,17 @@ public struct FichierTVApp: App {
         WindowGroup {
             TVRootMediaBrowserView()
                 .fichierThemeRoot(store: themeStore)
+                .task {
+                    let warnings = NotificationCenter.default.notifications(
+                        named: UIApplication.didReceiveMemoryWarningNotification
+                    )
+                    for await _ in warnings {
+                        guard !Task.isCancelled else { break }
+                        await SMBImageLoader.shared.clearCache()
+                        await SMBVideoThumbnailLoader.shared.clearCache()
+                        await PhotoThumbnailLoader.shared.clearCache()
+                    }
+                }
         }
     }
 }
