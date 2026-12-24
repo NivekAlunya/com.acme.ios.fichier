@@ -108,6 +108,7 @@ public final class TVVideoPlayerViewModel {
     var vlcPlaybackOptions: VLCPlaybackOptions?
     var smbResourceLoaderDelegate: SMBAVAssetResourceLoaderDelegate?
     var dedicatedPlaybackClient: (any SMBClientProtocol)?
+    var ownsDedicatedPlaybackClient = false
     let playerResourceLoaderQueue = FichierResourceLoaderQueue.makePlayerQueue()
     private var hasAttemptedFallback: Bool = false
     var isRemoteCommandBridgeActive: Bool = false
@@ -240,7 +241,7 @@ public final class TVVideoPlayerViewModel {
 
         smbResourceLoaderDelegate?.cancelAll()
         smbResourceLoaderDelegate = nil
-        dedicatedPlaybackClient = nil
+        releaseDedicatedPlaybackClient()
 
         activeEngine.tearDown()
 
@@ -487,7 +488,7 @@ public final class TVVideoPlayerViewModel {
         vlcPlaybackOptions = nil
         smbResourceLoaderDelegate?.cancelAll()
         smbResourceLoaderDelegate = nil
-        dedicatedPlaybackClient = nil
+        releaseDedicatedPlaybackClient()
         deactivateRemoteCommandBridge()
         mediaLoadTask?.cancel()
         mediaLoadTask = nil
@@ -505,5 +506,38 @@ public final class TVVideoPlayerViewModel {
         extendedEngine.tearDown()
         isPiPActive = false
         syncState(from: activeEngine)
+    }
+
+    /// Returns the existing playback client or creates and records ownership of a dedicated SMB session.
+    func resolveDedicatedPlaybackClient(from sharesSource: SharesMediaSource, itemID: String) -> (any SMBClientProtocol)? {
+        if let existing = dedicatedPlaybackClient {
+            return existing
+        }
+        let candidate = sharesSource.makePlaybackClient()
+        let isDedicated = (candidate as AnyObject) !== (sharesSource.client as AnyObject)
+        guard !Task.isCancelled, currentItem.id == itemID else {
+            if isDedicated {
+                Task { await candidate.disconnect() }
+            }
+            return nil
+        }
+        dedicatedPlaybackClient = candidate
+        ownsDedicatedPlaybackClient = isDedicated
+        return candidate
+    }
+
+    /// Disconnects the playback SMB client only when this view model owns a dedicated session.
+    func releaseDedicatedPlaybackClient() {
+        guard let client = dedicatedPlaybackClient else {
+            ownsDedicatedPlaybackClient = false
+            return
+        }
+        let shouldDisconnect = ownsDedicatedPlaybackClient
+        dedicatedPlaybackClient = nil
+        ownsDedicatedPlaybackClient = false
+        guard shouldDisconnect else { return }
+        Task {
+            await client.disconnect()
+        }
     }
 }

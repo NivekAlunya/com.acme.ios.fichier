@@ -45,6 +45,7 @@ public final class TVAudioPlayerViewModel {
     private var coverTask: Task<Void, Never>?
     private var smbResourceLoaderDelegate: SMBAVAssetResourceLoaderDelegate?
     private var dedicatedPlaybackClient: (any SMBClientProtocol)?
+    private var ownsDedicatedPlaybackClient = false
     private var resolvedMediaURL: URL?
     private var directSMBURL: URL?
     private var vlcPlaybackOptions: VLCPlaybackOptions?
@@ -140,7 +141,7 @@ public final class TVAudioPlayerViewModel {
         mediaLoadTask = nil
         smbResourceLoaderDelegate?.cancelAll()
         smbResourceLoaderDelegate = nil
-        dedicatedPlaybackClient = nil
+        releaseDedicatedPlaybackClient()
         activeEngine.tearDown()
 
         let item = currentItem
@@ -272,7 +273,7 @@ public final class TVAudioPlayerViewModel {
         coverTask = nil
         smbResourceLoaderDelegate?.cancelAll()
         smbResourceLoaderDelegate = nil
-        dedicatedPlaybackClient = nil
+        releaseDedicatedPlaybackClient()
         nativeEngine.tearDown()
         extendedEngine.tearDown()
         if isRemoteCommandBridgeActive {
@@ -281,6 +282,31 @@ public final class TVAudioPlayerViewModel {
         }
         MediaDetailStore.shared.setPlaybackActive(false)
         Task { await SMBVideoThumbnailLoader.shared.setPlaybackActive(false) }
+    }
+
+    private func acquirePlaybackClient(from sharesSource: SharesMediaSource) -> (client: any SMBClientProtocol, createdDedicated: Bool) {
+        if let existing = dedicatedPlaybackClient {
+            return (existing, false)
+        }
+        let candidate = sharesSource.makePlaybackClient()
+        let isDedicated = (candidate as AnyObject) !== (sharesSource.client as AnyObject)
+        dedicatedPlaybackClient = candidate
+        ownsDedicatedPlaybackClient = isDedicated
+        return (candidate, isDedicated)
+    }
+
+    private func releaseDedicatedPlaybackClient() {
+        guard let client = dedicatedPlaybackClient else {
+            ownsDedicatedPlaybackClient = false
+            return
+        }
+        let shouldDisconnect = ownsDedicatedPlaybackClient
+        dedicatedPlaybackClient = nil
+        ownsDedicatedPlaybackClient = false
+        guard shouldDisconnect else { return }
+        Task {
+            await client.disconnect()
+        }
     }
 
     // MARK: - Private Loading & Engine Wiring
@@ -334,8 +360,7 @@ public final class TVAudioPlayerViewModel {
                 return
             }
 
-            let streamClient = self.dedicatedPlaybackClient ?? sharesSource.makePlaybackClient()
-            self.dedicatedPlaybackClient = streamClient
+            let (streamClient, createdDedicated) = self.acquirePlaybackClient(from: sharesSource)
 
             let resolvedSize: Int64
             if item.size > 0 {
@@ -343,7 +368,13 @@ public final class TVAudioPlayerViewModel {
             } else {
                 resolvedSize = (try? await streamClient.fileSize(share: share, path: path)) ?? 0
             }
-            guard !Task.isCancelled, self.currentItem.id == itemID else { return }
+            guard !Task.isCancelled, self.currentItem.id == itemID else {
+                if createdDedicated,
+                   (self.dedicatedPlaybackClient as AnyObject?) === (streamClient as AnyObject) {
+                    self.releaseDedicatedPlaybackClient()
+                }
+                return
+            }
 
             self.directSMBURL = resolvedSMBURL
             self.vlcPlaybackOptions = VLCPlaybackOptions.forMedia(

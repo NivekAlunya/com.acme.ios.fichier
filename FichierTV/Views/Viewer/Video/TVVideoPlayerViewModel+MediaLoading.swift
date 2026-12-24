@@ -72,8 +72,9 @@ extension TVVideoPlayerViewModel {
 
             if preferredKind == .native && totalSize > 0 {
                 self.smbResourceLoaderDelegate?.cancelAll()
-                let playbackClient = self.dedicatedPlaybackClient ?? sharesSource.makePlaybackClient()
-                self.dedicatedPlaybackClient = playbackClient
+                guard let playbackClient = self.resolveDedicatedPlaybackClient(from: sharesSource, itemID: itemID) else {
+                    return
+                }
 
                 let streamURL = SMBAVAssetResourceLoaderDelegate.makeStreamURL(fileName: fileName)
                 let delegate = SMBAVAssetResourceLoaderDelegate(

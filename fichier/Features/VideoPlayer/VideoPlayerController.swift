@@ -586,7 +586,7 @@ public final class VideoPlayerController {
         folderIconTask = nil
         cameraRollExporter.cancel()
         tearDownActiveEngines()
-        playbackSMBClient = nil
+        releasePlaybackSMBClient()
         playbackState = .idle
         errorMessage = nil
         
