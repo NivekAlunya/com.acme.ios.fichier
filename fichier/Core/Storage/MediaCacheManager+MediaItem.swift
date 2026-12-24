@@ -21,16 +21,6 @@ nonisolated extension MediaCacheManager {
         )
     }
     
-    /// Asynchronously migrates legacy unscoped video caches to the scoped canonical path.
-    public func migrateLegacyVideoIfNeeded(for item: MediaItem) async {
-        await migrateLegacyVideoIfNeeded(
-            shareName: item.shareName,
-            path: item.path,
-            filename: item.name,
-            connectionID: item.connectionID
-        )
-    }
-    
     /// Checks whether a full video file is currently cached and complete on local disk.
     public func hasCachedVideo(for item: MediaItem) -> Bool {
         hasCachedVideo(
@@ -139,7 +129,7 @@ nonisolated extension MediaCacheManager {
     private func collectThumbnailURLsToRemove(for items: [MediaItem]) -> [URL] {
         items.flatMap { item -> [URL] in
             let subPath = Self.thumbnailCacheSubPath(for: item.path, isVideo: item.isVideo)
-            var urls = thumbnailURLs(
+            var urls = [thumbnailFileURL(
                 for: item.shareName,
                 path: subPath,
                 name: item.name,
@@ -147,7 +137,7 @@ nonisolated extension MediaCacheManager {
                 modifiedDate: item.modifiedDate,
                 isVideo: item.isVideo,
                 connectionID: item.connectionID
-            )
+            )]
             if item.isPDF {
                 urls.append(localDocumentURL(for: item))
             }
