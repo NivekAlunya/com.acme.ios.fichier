@@ -134,15 +134,17 @@ struct MediaGridModeView: View {
                         FolderCardView(folder: subfolder, gridSize: gridSize)
                     }
                     .buttonStyle(.plain)
-                    .contextMenu(isSelectionMode ? nil : ContextMenu {
-                        MediaFolderContextMenu(
-                            folder: subfolder,
-                            canManage: manager.canManageItem(subfolder),
-                            onRequestRename: onRequestRename,
-                            onRequestMove: onRequestMove,
-                            onRequestDelete: onRequestDelete
-                        )
-                    })
+                    .contextMenu {
+                        if !isSelectionMode {
+                            MediaFolderContextMenu(
+                                folder: subfolder,
+                                canManage: manager.canManageItem(subfolder),
+                                onRequestRename: onRequestRename,
+                                onRequestMove: onRequestMove,
+                                onRequestDelete: onRequestDelete
+                            )
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 12)
@@ -195,26 +197,23 @@ struct MediaGridModeView: View {
                 onSelectPicture(pic, pictures)
             }
         }
-        .onLongPressGesture {
+        .contextMenu {
             if !isSelectionMode {
-                onEnterSelectionMode(pic)
+                MediaItemContextMenu(
+                    item: pic,
+                    canManage: manager.canManageItem(pic),
+                    onEnterSelectionMode: onEnterSelectionMode,
+                    onRequestRename: onRequestRename,
+                    onRequestMove: onRequestMove,
+                    onRequestDelete: onRequestDelete,
+                    onRequestSaveToPhotos: onRequestSaveToPhotos,
+                    onRequestDownloadToFiles: onRequestDownloadToFiles,
+                    onInvalidateThumbnail: { item in
+                        await manager.invalidateThumbnail(for: item)
+                    }
+                )
             }
         }
-        .contextMenu(isSelectionMode ? nil : ContextMenu {
-            MediaItemContextMenu(
-                item: pic,
-                canManage: manager.canManageItem(pic),
-                onEnterSelectionMode: onEnterSelectionMode,
-                onRequestRename: onRequestRename,
-                onRequestMove: onRequestMove,
-                onRequestDelete: onRequestDelete,
-                onRequestSaveToPhotos: onRequestSaveToPhotos,
-                onRequestDownloadToFiles: onRequestDownloadToFiles,
-                onInvalidateThumbnail: { item in
-                    await manager.invalidateThumbnail(for: item)
-                }
-            )
-        })
     }
 
     // MARK: - Empty State
