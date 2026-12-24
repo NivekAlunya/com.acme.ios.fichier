@@ -171,7 +171,7 @@ public final class TVBrowserViewModel {
     private func loadInitialSortPreferenceIfNeeded(activeGeneration: Int) async {
         guard !hasLoadedSavedPreference else { return }
         hasLoadedSavedPreference = true
-        if let saved = await preferenceStore.preference(for: source.id),
+        if let saved = preferenceStore.preference(for: source.id),
            activeGeneration == self.loadGeneration,
            !hasUserChangedSort,
            source.supportedSortKeys.contains(saved.key) {
@@ -183,7 +183,7 @@ public final class TVBrowserViewModel {
     private func loadInitialLayoutPreferenceIfNeeded(activeGeneration: Int) async {
         guard !hasLoadedSavedLayout else { return }
         hasLoadedSavedLayout = true
-        if let savedLayout = await layoutPreferenceStore.layout(for: source.id),
+        if let savedLayout = layoutPreferenceStore.layout(for: source.id),
            activeGeneration == self.loadGeneration,
            !hasUserChangedLayout {
             self.selectedLayout = savedLayout
@@ -254,8 +254,8 @@ public final class TVBrowserViewModel {
         applyCurrentSortToItems()
         let expectedGeneration = advanceGenerationForReload()
         let preference = MediaSortPreference(key: selectedSortKey, order: selectedSortOrder)
+        preferenceStore.savePreference(preference, for: source.id)
         Task {
-            await preferenceStore.savePreference(preference, for: source.id)
             guard expectedGeneration == self.loadGeneration else { return }
             await loadInitial(force: true)
         }
@@ -269,8 +269,8 @@ public final class TVBrowserViewModel {
         applyCurrentSortToItems()
         let expectedGeneration = advanceGenerationForReload()
         let preference = MediaSortPreference(key: selectedSortKey, order: selectedSortOrder)
+        preferenceStore.savePreference(preference, for: source.id)
         Task {
-            await preferenceStore.savePreference(preference, for: source.id)
             guard expectedGeneration == self.loadGeneration else { return }
             await loadInitial(force: true)
         }
@@ -339,9 +339,7 @@ public final class TVBrowserViewModel {
         hasLoadedSavedLayout = true
         guard layout != selectedLayout else { return }
         selectedLayout = layout
-        Task {
-            await layoutPreferenceStore.saveLayout(layout, for: source.id)
-        }
+        layoutPreferenceStore.saveLayout(layout, for: source.id)
     }
 
     /// Toggles the visual presentation layout between grid and list and persists preference per source.
@@ -351,7 +349,7 @@ public final class TVBrowserViewModel {
 
     /// Refreshes `selectedLayout` from the persisted per-source store (used when popping back from child folders).
     public func refreshSavedLayout() async {
-        if let saved = await layoutPreferenceStore.layout(for: source.id), saved != selectedLayout {
+        if let saved = layoutPreferenceStore.layout(for: source.id), saved != selectedLayout {
             self.selectedLayout = saved
         }
     }
@@ -359,7 +357,7 @@ public final class TVBrowserViewModel {
     /// Refreshes sort preferences from the persisted per-source store and reloads if changed in a child folder.
     public func refreshSavedSortPreference() async {
         let generationBeforeFetch = loadGeneration
-        if let saved = await preferenceStore.preference(for: source.id),
+        if let saved = preferenceStore.preference(for: source.id),
            generationBeforeFetch == self.loadGeneration,
            source.supportedSortKeys.contains(saved.key),
            saved.key != selectedSortKey || saved.order != selectedSortOrder {

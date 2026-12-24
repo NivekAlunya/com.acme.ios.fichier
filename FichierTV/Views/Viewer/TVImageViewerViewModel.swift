@@ -133,16 +133,14 @@ public final class TVImageViewerViewModel {
 
     /// Loads saved interval and transition style preferences.
     public func loadSettings() async {
-        self.slideshowInterval = await settingsStore.loadInterval()
-        self.transitionStyle = await settingsStore.loadTransitionStyle()
+        self.slideshowInterval = settingsStore.loadInterval()
+        self.transitionStyle = settingsStore.loadTransitionStyle()
     }
 
     /// Updates and persists slideshow slide duration.
     public func updateInterval(_ interval: TimeInterval) {
         self.slideshowInterval = interval
-        Task {
-            await settingsStore.saveInterval(interval)
-        }
+        settingsStore.saveInterval(interval)
         if isSlideshowPlaying {
             scheduleNextSlide()
         }
@@ -151,9 +149,7 @@ public final class TVImageViewerViewModel {
     /// Updates and persists slideshow transition style.
     public func updateTransitionStyle(_ style: SlideshowTransitionStyle) {
         self.transitionStyle = style
-        Task {
-            await settingsStore.saveTransitionStyle(style)
-        }
+        settingsStore.saveTransitionStyle(style)
     }
 
     /// Advances to the next image in the collection, loading subsequent source pages when needed.
