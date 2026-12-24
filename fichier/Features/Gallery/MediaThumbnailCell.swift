@@ -67,15 +67,13 @@ struct MediaThumbnailCell: View {
         FavoritesManager.shared.isFavorite(item)
     }
 
-    private var isVideoFinished: Bool {
-        guard item.isVideo else { return false }
-        if case .finished = VideoPlaybackStore.shared.status(for: item) {
-            return true
-        }
-        return false
-    }
-
     var body: some View {
+        let playbackStatus = item.isVideo ? VideoPlaybackStore.shared.status(for: item) : .unwatched
+        let isVideoFinished: Bool = {
+            if case .finished = playbackStatus { return true }
+            return false
+        }()
+
         MediaThumbnailView(
             manager: manager,
             item: item,
@@ -86,13 +84,13 @@ struct MediaThumbnailCell: View {
         )
         .aspectRatio(3.0 / 4.0, contentMode: .fit)
         .overlay(alignment: .top) {
-            topStatusOverlay
+            topStatusOverlay(isVideoFinished: isVideoFinished)
         }
         .overlay(alignment: .bottom) {
-            bottomOverlay
-        }
-        .overlay(alignment: .bottom) {
-            videoProgressBar
+            VStack(spacing: 0) {
+                bottomOverlay
+                videoProgressBar(for: playbackStatus)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
@@ -112,7 +110,7 @@ struct MediaThumbnailCell: View {
     // MARK: - Thumbnail Overlays
 
     @ViewBuilder
-    private var topStatusOverlay: some View {
+    private func topStatusOverlay(isVideoFinished: Bool) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Text(item.name)
                 .font(gridSize.titleFont)
@@ -125,7 +123,7 @@ struct MediaThumbnailCell: View {
             if isFavorite || isSelectionMode || isVideoFinished {
                 HStack(spacing: 4) {
                     if isFavorite || (!isSelectionMode && isVideoFinished) {
-                        statusCapsule
+                        statusCapsule(isVideoFinished: isVideoFinished)
                     }
                     if isSelectionMode {
                         selectionBadge
@@ -139,7 +137,7 @@ struct MediaThumbnailCell: View {
         .background(Self.topScrim)
     }
 
-    private var statusCapsule: some View {
+    private func statusCapsule(isVideoFinished: Bool) -> some View {
         VStack(spacing: 4) {
             if isFavorite {
                 favoriteIcon
@@ -242,8 +240,8 @@ struct MediaThumbnailCell: View {
     }
 
     @ViewBuilder
-    private var videoProgressBar: some View {
-        if item.isVideo, case .inProgress(let progress) = VideoPlaybackStore.shared.status(for: item), progress > 0 {
+    private func videoProgressBar(for status: VideoPlaybackStatus) -> some View {
+        if case .inProgress(let progress) = status, progress > 0 {
             ProgressView(value: min(max(progress, 0), 1))
                 .progressViewStyle(.linear)
                 .tint(theme.tertiaryAccent)

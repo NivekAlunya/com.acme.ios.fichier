@@ -160,8 +160,29 @@ public final class StorageLocationManager {
     /// Identifier representing the current connection session, used for cache partitioning.
     public private(set) var currentConnectionID: String = ""
     
-    /// Tracks dynamic thumbnail generation tokens per media item, allowing observing SwiftUI views to react to on-the-fly upgrades.
-    public internal(set) var thumbnailVersions: [String: Int] = [:]
+    /// Tracks dynamic thumbnail generation counts per media item (read via `thumbnailVersionToken(for:)`
+    /// in SwiftUI views so one item's upgrade does not invalidate unrelated grid cells).
+    @ObservationIgnored public internal(set) var thumbnailVersions: [String: Int] = [:]
+
+    /// Per-item observable tokens mirroring `thumbnailVersions` for fine-grained SwiftUI invalidation.
+    @ObservationIgnored private var thumbnailVersionTokens: [String: ThumbnailVersionToken] = [:]
+
+    /// Returns a stable per-item observable token whose `version` increments only when `itemID` changes.
+    public func thumbnailVersionToken(for itemID: String) -> ThumbnailVersionToken {
+        if let existing = thumbnailVersionTokens[itemID] {
+            return existing
+        }
+        let token = ThumbnailVersionToken(version: thumbnailVersions[itemID] ?? 0)
+        thumbnailVersionTokens[itemID] = token
+        return token
+    }
+
+    /// Increments the thumbnail version for `itemID`, notifying only observers of that item.
+    public func bumpThumbnailVersion(for itemID: String) {
+        let nextVersion = (thumbnailVersions[itemID] ?? 0) + 1
+        thumbnailVersions[itemID] = nextVersion
+        thumbnailVersionTokens[itemID]?.version = nextVersion
+    }
     
     /// In-flight asynchronous folder scanning task, cancelled when switching folders rapidly.
     var loadFolderTask: Task<Void, Never>?
@@ -545,6 +566,7 @@ public final class StorageLocationManager {
         selectedFolder = nil
         pictures = []
         loadedFolderID = nil
+        thumbnailVersionTokens.removeAll()
         
         await localWorker.deactivateCurrentLocation()
         await worker.setActiveFolder(id: nil)

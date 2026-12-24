@@ -447,8 +447,8 @@ extension StorageLocationManager {
             await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
         }
         
-        // Trigger SwiftUI observation update for this item
-        thumbnailVersions[item.id, default: 0] += 1
+        // Trigger SwiftUI observation update for this item only
+        bumpThumbnailVersion(for: item.id)
     }
     #else
     private func fetchPDFThumbnail(for item: MediaItem, expectedFolderID: String?, maxDimension: CGFloat) async -> UIImage? {
@@ -668,7 +668,7 @@ extension StorageLocationManager {
         let ids = items.map(\.id)
         await worker.removeThumbnailsFromMemory(for: ids)
         for id in ids {
-            thumbnailVersions[id, default: 0] += 1
+            bumpThumbnailVersion(for: id)
         }
         
         await refreshMediaCacheSize()
@@ -679,6 +679,6 @@ extension StorageLocationManager {
     public func invalidateThumbnail(for item: MediaItem) async {
         await MediaCacheManager.shared.invalidateThumbnailCache(for: [item])
         await worker.removeThumbnailsFromMemory(for: [item.id])
-        thumbnailVersions[item.id, default: 0] += 1
+        bumpThumbnailVersion(for: item.id)
     }
 }
