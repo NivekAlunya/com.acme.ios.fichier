@@ -216,20 +216,9 @@ public final class AppNavigationCoordinator {
         }
     }
 
-    /// Forces a compact `NavigationSplitView` to transition to the detail column.
-    ///
-    /// When the user returns to the sidebar via the system back button or swipe gesture,
-    /// `preferredCompactColumn` can remain `.detail`. Toggling through `.sidebar` before
-    /// setting `.detail` guarantees SwiftUI observes a state change and presents the detail view.
+    /// Requests that a compact `NavigationSplitView` display the detail column.
     public func showDetailColumn() {
-        if preferredCompactColumn == .detail {
-            preferredCompactColumn = .sidebar
-            Task { @MainActor [weak self] in
-                self?.preferredCompactColumn = .detail
-            }
-        } else {
-            preferredCompactColumn = .detail
-        }
+        preferredCompactColumn = .detail
     }
 
     /// Synchronizes the detail navigation stack when `StorageLocationManager.selectedFolder`
