@@ -11,6 +11,7 @@ import FichierKit
 import UIKit
 
 @Suite("FileOperations Tests")
+@MainActor
 final class FileOperationsTests {
     
     private let tempDirectory: URL
