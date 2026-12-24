@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import UIKit
 import Wappn
 import FichierKit
 
@@ -12,6 +13,7 @@ import FichierKit
 /// Launches the primary `WindowGroup` scene embedding `MediaBrowserSplitView`, the root visual coordinator.
 @main
 struct FichierApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var themeStore = FichierThemeStore.shared
 
     init() {
@@ -32,6 +34,30 @@ struct FichierApp: App {
             MediaBrowserSplitView()
                 .fichierThemeRoot(store: themeStore)
                 .preferredColorScheme(themeStore.appearanceMode.colorScheme)
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .inactive || newPhase == .background {
+                        flushStoresForBackground()
+                    }
+                }
+        }
+    }
+
+    @MainActor
+    private func flushStoresForBackground() {
+        VideoPlaybackStore.shared.flush()
+        Task { @MainActor in
+            var taskID: UIBackgroundTaskIdentifier = .invalid
+            taskID = UIApplication.shared.beginBackgroundTask(withName: "FlushMediaDetailStore") {
+                if taskID != .invalid {
+                    UIApplication.shared.endBackgroundTask(taskID)
+                    taskID = .invalid
+                }
+            }
+            await MediaDetailStore.shared.flush()
+            if taskID != .invalid {
+                UIApplication.shared.endBackgroundTask(taskID)
+                taskID = .invalid
+            }
         }
     }
 }
