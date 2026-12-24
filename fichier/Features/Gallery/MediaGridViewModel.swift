@@ -491,11 +491,8 @@ final class MediaGridViewModel {
             } else {
                 if let progress {
                     let localURL = try await manager.downloadItemToFile(for: item, progress: progress)
-                    guard let image = UIImage(contentsOfFile: localURL.path) else {
-                        return false
-                    }
                     #if !os(tvOS)
-                    try await PhotoLibrarySaver.saveImageToPhotos(image)
+                    try await PhotoLibrarySaver.saveImageToPhotos(at: localURL)
                     #endif
                 } else {
                     guard let image = await manager.downloadImage(for: item) else {

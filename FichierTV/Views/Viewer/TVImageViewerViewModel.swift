@@ -272,7 +272,9 @@ public final class TVImageViewerViewModel {
         if let phID = item.phAssetIdentifier {
             return await PhotoFullImageLoader.shared.loadFullImage(for: phID)
         } else if let localURL = item.localURL {
-            return UIImage(contentsOfFile: localURL.path)
+            return await Task.detached(priority: .userInitiated) {
+                SMBImageLoader.decodeDownsampledImage(from: localURL, maxPixelSize: 3840)
+            }.value
         } else if let sourceID = item.sourceID,
                   let share = item.smbShare,
                   let path = item.smbPath {
