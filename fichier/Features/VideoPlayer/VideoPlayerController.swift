@@ -492,7 +492,7 @@ public final class VideoPlayerController {
         let targetItem = currentlyLoadedItem ?? currentItem
         hasAttemptedFallback = true
         VideoPlaybackStore.shared.setPreferredEngine(.extended, for: targetItem)
-        logw("Native player failed for \(targetItem.name); falling back to VLCKit")
+        logw("Native player failed for item [redacted]; falling back to VLCKit")
 
         // Tear down native resources while preserving item identity and playlist state.
         tearDownActiveEngines()

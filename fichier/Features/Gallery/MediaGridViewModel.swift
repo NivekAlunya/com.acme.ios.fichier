@@ -427,7 +427,7 @@ final class MediaGridViewModel {
             }
             return [url]
         } catch {
-            loge("Failed to download \(item.name) to file: \(error.localizedDescription)")
+            loge("Failed to download [redacted] to file: \(error.localizedDescription)")
             return []
         }
     }
@@ -459,7 +459,7 @@ final class MediaGridViewModel {
                 }
                 downloadedURLs.append(url)
             } catch {
-                loge("Failed to download \(item.name) to file: \(error.localizedDescription)")
+                loge("Failed to download [redacted] to file: \(error.localizedDescription)")
             }
         }
         return downloadedURLs
@@ -508,7 +508,7 @@ final class MediaGridViewModel {
             }
             return true
         } catch {
-            loge("Failed to save \(item.name): \(error.localizedDescription)")
+            loge("Failed to save [redacted]: \(error.localizedDescription)")
             return false
         }
     }

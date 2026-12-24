@@ -189,7 +189,7 @@ extension VideoPlayerController {
                 VideoPlaybackStore.shared.savePosition(targetPosition, duration: totalDurationSeconds, for: current)
             }
 
-            logw("AVPlayerItem failed while in background for \(current.name); reloading stream...")
+            logw("AVPlayerItem failed while in background for item [redacted]; reloading stream...")
             setupPlayer(for: current)
         }
     }

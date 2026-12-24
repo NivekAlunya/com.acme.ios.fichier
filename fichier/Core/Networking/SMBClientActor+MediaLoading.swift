@@ -54,7 +54,7 @@ extension SMBClientActor {
             return await decodeAndCacheThumbnail(from: data, diskKey: diskKey, memoryCacheKey: memoryCacheKey)
         } catch {
             if !Task.isCancelled {
-                loge("Failed to load thumbnail at \(item.shareName)/\(item.path): \(error.localizedDescription)")
+                loge("Failed to load thumbnail at [redacted]: \(error.localizedDescription)")
             }
             return nil
         }
@@ -161,7 +161,7 @@ extension SMBClientActor {
             }
         } catch {
             if !Task.isCancelled {
-                logw("Fast-path prefix read failed at \(item.shareName)/\(item.path): \(error.localizedDescription)")
+                logw("Fast-path prefix read failed at [redacted]: \(error.localizedDescription)")
             }
         }
         return nil
@@ -366,7 +366,7 @@ extension SMBClientActor {
             return image
         } catch {
             if !Task.isCancelled {
-                loge("Failed to load full image at \(item.shareName)/\(item.path): \(error.localizedDescription)")
+                loge("Failed to load full image at [redacted]: \(error.localizedDescription)")
             }
             return nil
         }
