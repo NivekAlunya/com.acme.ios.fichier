@@ -87,9 +87,13 @@ struct MediaThumbnailCell: View {
             topStatusOverlay(isVideoFinished: isVideoFinished)
         }
         .overlay(alignment: .bottom) {
-            VStack(spacing: 0) {
+            if case .inProgress(let progress) = playbackStatus, progress > 0 {
+                VStack(spacing: 0) {
+                    bottomOverlay
+                    videoProgressBar(progress: progress)
+                }
+            } else {
                 bottomOverlay
-                videoProgressBar(for: playbackStatus)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -209,7 +213,7 @@ struct MediaThumbnailCell: View {
                 .font(gridSize.capsuleFont)
                 .lineLimit(1)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .layoutPriority(1)
         .foregroundColor(.white)
         .padding(.horizontal, gridSize == .large ? 4.5 : 3.5)
         .padding(.vertical, gridSize == .large ? 2 : 1.5)
@@ -225,12 +229,10 @@ struct MediaThumbnailCell: View {
                 if hasDetail, let detail = displayedDetail {
                     Text(detail)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
                 }
                 if hasSize {
                     Text(item.formattedSize)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
                 }
             }
             .font(gridSize.detailFont)
@@ -239,13 +241,10 @@ struct MediaThumbnailCell: View {
         }
     }
 
-    @ViewBuilder
-    private func videoProgressBar(for status: VideoPlaybackStatus) -> some View {
-        if case .inProgress(let progress) = status, progress > 0 {
-            ProgressView(value: min(max(progress, 0), 1))
-                .progressViewStyle(.linear)
-                .tint(theme.tertiaryAccent)
-                .background(Color.black.opacity(0.35))
-        }
+    private func videoProgressBar(progress: Double) -> some View {
+        ProgressView(value: min(max(progress, 0), 1))
+            .progressViewStyle(.linear)
+            .tint(theme.tertiaryAccent)
+            .background(Color.black.opacity(0.35))
     }
 }
