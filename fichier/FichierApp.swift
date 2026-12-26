@@ -34,6 +34,11 @@ struct FichierApp: App {
             MediaBrowserSplitView()
                 .fichierThemeRoot(store: themeStore)
                 .preferredColorScheme(themeStore.appearanceMode.colorScheme)
+                .task {
+                    // Warm up lazy singletons while the sidebar is idle instead of mid-folder-push.
+                    _ = VideoPlaybackStore.shared
+                    _ = MediaDetailStore.shared
+                }
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .inactive || newPhase == .background {
                         flushStoresForBackground()
