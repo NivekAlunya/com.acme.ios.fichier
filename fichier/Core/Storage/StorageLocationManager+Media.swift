@@ -282,6 +282,7 @@ extension StorageLocationManager {
                 fileName: validItem.name,
                 fileSize: validItem.size,
                 maxDimension: maxDimension,
+                itemID: item.id,
                 sampleAttempt: sampleAttempt,
                 preferVLC: preferVLC
             )

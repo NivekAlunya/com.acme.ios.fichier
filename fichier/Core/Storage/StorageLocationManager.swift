@@ -206,7 +206,8 @@ public final class StorageLocationManager {
     let photosWorker: PhotoLibraryActor
     
     /// Concurrency limiter preventing socket saturation during parallel video keyframe extraction.
-    let videoThumbnailLimiter = SMBVideoThumbnailLimiter(maxConcurrent: 2)
+    /// Bounds concurrent SMB video frame extraction to match `AMSMB2Client`'s serialized connection.
+    let videoThumbnailLimiter = SMBVideoThumbnailLimiter(maxConcurrent: 1)
 
     /// Background task pre-generating thumbnails for offscreen items once visible loads finish.
     var backgroundThumbnailTask: Task<Void, Never>?
