@@ -239,29 +239,49 @@ struct ThumbnailCachingAndCancellationTests {
         _ = manager
     }
 
-    @Test("fetchFullImage enforces maxFullImageDownloadBytes on readFileData and skips oversized items")
+    @Test("fetchFullImage enforces subtype-aware download byte caps and skips oversized items")
     func fetchFullImageEnforcesDownloadByteCap() async {
         let pngData = makeTestPNGData()
         let fileKey = "Media/Folder/full.png"
+        let rawKey = "Media/Folder/photo.cr2"
         let client = MockSMBClient(
             shares: ["Media"],
             directoryContents: [:],
-            fileData: [fileKey: pngData]
+            fileData: [fileKey: pngData, rawKey: pngData]
         )
         let (manager, defaults, suiteName) = await makeManager(client: client)
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let oversizedItem = MediaItem(
+        let oversizedRaw = MediaItem(
             locationID: "alice@nas.local",
             name: "huge.dng",
             rootName: "Media",
             path: "/Folder/huge.dng",
             isDirectory: false,
+            size: SMBImageLoader.maxRawImageDownloadBytes + 1
+        )
+        #expect(await manager.clientActor.fetchFullImage(for: oversizedRaw) == nil)
+
+        let oversizedRaster = MediaItem(
+            locationID: "alice@nas.local",
+            name: "huge.png",
+            rootName: "Media",
+            path: "/Folder/huge.png",
+            isDirectory: false,
             size: SMBImageLoader.maxFullImageDownloadBytes + 1
         )
-        let oversizedResult = await manager.clientActor.fetchFullImage(for: oversizedItem)
-        #expect(oversizedResult == nil)
+        #expect(await manager.clientActor.fetchFullImage(for: oversizedRaster) == nil)
         #expect(await client.readFileCalls.isEmpty)
+
+        let largeRaw = MediaItem(
+            locationID: "alice@nas.local",
+            name: "photo.cr2",
+            rootName: "Media",
+            path: "/Folder/photo.cr2",
+            isDirectory: false,
+            size: 65 * 1024 * 1024
+        )
+        #expect(await manager.clientActor.fetchFullImage(for: largeRaw) != nil)
 
         let normalItem = MediaItem(
             locationID: "alice@nas.local",
@@ -271,9 +291,11 @@ struct ThumbnailCachingAndCancellationTests {
             isDirectory: false,
             size: Int64(pngData.count)
         )
-        let normalResult = await manager.clientActor.fetchFullImage(for: normalItem)
-        #expect(normalResult != nil)
-        #expect(await client.readFileMaxBytes == [SMBImageLoader.maxFullImageDownloadBytes])
+        #expect(await manager.clientActor.fetchFullImage(for: normalItem) != nil)
+        #expect(await client.readFileMaxBytes == [
+            SMBImageLoader.maxRawImageDownloadBytes,
+            SMBImageLoader.maxFullImageDownloadBytes
+        ])
     }
 }
 #endif

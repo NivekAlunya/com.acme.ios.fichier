@@ -336,8 +336,9 @@ extension SMBClientActor {
             return cached
         }
 
-        if item.size > SMBImageLoader.maxFullImageDownloadBytes {
-            logw("Skipping full image exceeding \(SMBImageLoader.maxFullImageDownloadBytes) bytes")
+        let maxDownloadBytes = SMBImageLoader.maxDownloadBytes(forFileName: item.name)
+        if item.size > maxDownloadBytes {
+            logw("Skipping full image exceeding \(maxDownloadBytes) bytes")
             return nil
         }
 
@@ -347,7 +348,7 @@ extension SMBClientActor {
             let data = try await client.readFileData(
                 share: item.shareName,
                 path: item.smbRelativePath,
-                maxBytes: SMBImageLoader.maxFullImageDownloadBytes
+                maxBytes: maxDownloadBytes
             )
             if Task.isCancelled || data.isEmpty { return nil }
 
@@ -411,11 +412,12 @@ extension SMBClientActor {
                 }
             }
 
-            if Task.isCancelled || item.size > SMBImageLoader.maxFullImageDownloadBytes { return nil }
+            let maxDownloadBytes = SMBImageLoader.maxDownloadBytes(forFileName: item.name)
+            if Task.isCancelled || item.size > maxDownloadBytes { return nil }
             let data = try await client.readFileData(
                 share: item.shareName,
                 path: item.smbRelativePath,
-                maxBytes: SMBImageLoader.maxFullImageDownloadBytes
+                maxBytes: maxDownloadBytes
             )
             if Task.isCancelled { return nil }
             let meta = ImageMetadataExtractor.extract(from: data, fileName: item.name, fileSize: item.formattedSize)
