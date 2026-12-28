@@ -14,16 +14,19 @@ extension VideoPlayerController {
     /// Toggles subtitle track selection between Off and the primary available track.
     public func toggleSubtitles() {
         trackManager.toggleSubtitles(in: player?.currentItem, engine: engineKind == .extended ? extendedEngine : nil)
+        resetAutoHideTimer()
     }
 
     /// Selects the specified subtitle track option.
     public func selectSubtitle(option: VideoTrackOption) {
         trackManager.selectSubtitle(option: option, in: player?.currentItem, engine: engineKind == .extended ? extendedEngine : nil)
+        resetAutoHideTimer()
     }
 
     /// Selects the specified audio track option.
     public func selectAudio(option: VideoTrackOption) {
         trackManager.selectAudio(option: option, in: player?.currentItem, engine: engineKind == .extended ? extendedEngine : nil)
+        resetAutoHideTimer()
     }
 
     /// Sets normalized volume across active player engine and AVPlayer instance.
@@ -50,6 +53,7 @@ extension VideoPlayerController {
         if self.engine == nil, let player = self.player {
             trackManager.setPlaybackRate(rate, for: player)
         }
+        resetAutoHideTimer()
     }
 
     /// Toggles the audio output between muted and unmuted.
