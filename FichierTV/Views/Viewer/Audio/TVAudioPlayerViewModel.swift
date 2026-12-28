@@ -44,8 +44,8 @@ public final class TVAudioPlayerViewModel {
     private var mediaLoadTask: Task<Void, Never>?
     private var coverTask: Task<Void, Never>?
     private var smbResourceLoaderDelegate: SMBAVAssetResourceLoaderDelegate?
-    private var dedicatedPlaybackClient: (any SMBClientProtocol)?
-    private var ownsDedicatedPlaybackClient = false
+    var dedicatedPlaybackClient: (any SMBClientProtocol)?
+    var ownsDedicatedPlaybackClient = false
     private var resolvedMediaURL: URL?
     private var directSMBURL: URL?
     private var vlcPlaybackOptions: VLCPlaybackOptions?
@@ -284,7 +284,7 @@ public final class TVAudioPlayerViewModel {
         Task { await SMBVideoThumbnailLoader.shared.setPlaybackActive(false) }
     }
 
-    private func acquirePlaybackClient(from sharesSource: SharesMediaSource) -> (client: any SMBClientProtocol, createdDedicated: Bool) {
+    func acquirePlaybackClient(from sharesSource: SharesMediaSource) -> (client: any SMBClientProtocol, createdDedicated: Bool) {
         if let existing = dedicatedPlaybackClient {
             return (existing, false)
         }
@@ -295,7 +295,7 @@ public final class TVAudioPlayerViewModel {
         return (candidate, isDedicated)
     }
 
-    private func releaseDedicatedPlaybackClient() {
+    func releaseDedicatedPlaybackClient() {
         guard let client = dedicatedPlaybackClient else {
             ownsDedicatedPlaybackClient = false
             return

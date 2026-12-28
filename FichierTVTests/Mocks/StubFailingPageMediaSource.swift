@@ -11,7 +11,7 @@ actor StubFailingPageMediaSource: MediaSource {
     let id: String
     let displayName: String = "Failing Page Source"
     let preferredLayout: MediaSourceLayout = .grid
-    let supportedSortKeys: [MediaSortKey] = [.name]
+    let supportedSortKeys: Set<MediaSortKey> = [.name]
     let pageZeroItems: [MediaSourceItem]
 
     private(set) var pageOneFetchCount: Int = 0

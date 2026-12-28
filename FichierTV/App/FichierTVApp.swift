@@ -53,14 +53,14 @@ public struct FichierTVApp: App {
     @MainActor
     private func flushStoresForBackground() {
         VideoPlaybackStore.shared.flush()
-        Task { @MainActor in
-            var taskID: UIBackgroundTaskIdentifier = .invalid
-            taskID = UIApplication.shared.beginBackgroundTask(withName: "FlushMediaDetailStore") {
-                if taskID != .invalid {
-                    UIApplication.shared.endBackgroundTask(taskID)
-                    taskID = .invalid
-                }
+        var taskID: UIBackgroundTaskIdentifier = .invalid
+        taskID = UIApplication.shared.beginBackgroundTask(withName: "FlushMediaDetailStore") {
+            if taskID != .invalid {
+                UIApplication.shared.endBackgroundTask(taskID)
+                taskID = .invalid
             }
+        }
+        Task { @MainActor in
             await MediaDetailStore.shared.flush()
             if taskID != .invalid {
                 UIApplication.shared.endBackgroundTask(taskID)

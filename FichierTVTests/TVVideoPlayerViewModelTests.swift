@@ -272,4 +272,49 @@ struct TVVideoPlayerViewModelTests {
         #expect(viewModel.showOverlay)
         #expect(!viewModel.isRemoteSeekHolding)
     }
+
+    @Test("Shared playback client is not disconnected on release, while dedicated client is disconnected")
+    @MainActor
+    func testPlaybackClientOwnershipAndDisconnect() async {
+        let video = MediaSourceItem(
+            id: "ownership-v1",
+            name: "sample.mp4",
+            path: "sample.mp4",
+            type: .video,
+            sourceID: "smb_1"
+        )
+        let viewModel = TVVideoPlayerViewModel(
+            initialItem: video,
+            videos: [video],
+            playbackStore: StubVideoPlaybackStore(),
+            resolver: StubMediaSourceResolver()
+        )
+        defer { viewModel.tearDown() }
+
+        let server = SavedSMBConnection(host: "nas.local", username: "alice", lastConnected: Date(timeIntervalSince1970: 0))
+        let sharedClient = DisconnectTrackingSMBClient()
+        let sharesSource = SharesMediaSource(server: server, client: sharedClient)
+
+        let resolved = viewModel.resolveDedicatedPlaybackClient(from: sharesSource, itemID: video.id)
+        #expect(resolved === sharedClient)
+        #expect(!viewModel.ownsDedicatedPlaybackClient)
+
+        viewModel.releaseDedicatedPlaybackClient()
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(viewModel.dedicatedPlaybackClient == nil)
+        #expect(await sharedClient.disconnectCalls == 0)
+
+        let dedicatedClient = DisconnectTrackingSMBClient()
+        viewModel.dedicatedPlaybackClient = dedicatedClient
+        viewModel.ownsDedicatedPlaybackClient = true
+        viewModel.releaseDedicatedPlaybackClient()
+        #expect(viewModel.dedicatedPlaybackClient == nil)
+        #expect(!viewModel.ownsDedicatedPlaybackClient)
+
+        for _ in 0..<50 {
+            if await dedicatedClient.disconnectCalls == 1 { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await dedicatedClient.disconnectCalls == 1)
+    }
 }

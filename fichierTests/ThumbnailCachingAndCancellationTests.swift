@@ -297,5 +297,24 @@ struct ThumbnailCachingAndCancellationTests {
             SMBImageLoader.maxFullImageDownloadBytes
         ])
     }
+
+    @Test("bumpThumbnailVersion updates only the targeted ThumbnailVersionToken")
+    func bumpThumbnailVersionTargetsSingleToken() async {
+        let client = MockSMBClient(shares: ["Media"])
+        let (manager, defaults, suiteName) = await makeManager(client: client)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let tokenA = manager.thumbnailVersionToken(for: "item-a")
+        let tokenB = manager.thumbnailVersionToken(for: "item-b")
+        #expect(tokenA.version == 0)
+        #expect(tokenB.version == 0)
+
+        manager.bumpThumbnailVersion(for: "item-a")
+
+        #expect(tokenA.version == 1)
+        #expect(tokenB.version == 0)
+        #expect(manager.thumbnailVersions["item-a"] == 1)
+        #expect(manager.thumbnailVersions["item-b"] == nil)
+    }
 }
 #endif
