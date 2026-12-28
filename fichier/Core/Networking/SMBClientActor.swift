@@ -56,9 +56,14 @@ actor SMBClientActor {
     /// Monotonic session counter guarding against actor reentrancy races across connect, replace, and disconnect.
     private var sessionGeneration: UInt64 = 0
 
-    /// High-performance thread-safe in-memory cache for downsampled thumbnails.
+    /// Bounded, thread-safe in-memory cache for downsampled thumbnails.
     /// Marked `nonisolated` to allow instant, non-blocking synchronous cache hits on the main thread.
-    nonisolated let thumbnailCache = ThreadSafeMemoryCache<NSString, UIImage>()
+    nonisolated let thumbnailCache: ThreadSafeMemoryCache<NSString, UIImage> = {
+        let physicalMemory = ProcessInfo.processInfo.physicalMemory
+        // Scale ceiling gently on low-RAM hardware while capping at 64 MB / 180 thumbnails.
+        let totalCostLimit = Int(min(Int64(64 * 1024 * 1024), Int64(physicalMemory / 32)))
+        return ThreadSafeMemoryCache(countLimit: 180, totalCostLimit: max(1, totalCostLimit))
+    }()
 
     /// Bounded in-memory cache for full-resolution pictures, sized dynamically according to physical system RAM.
     let fullImageCache: NSCache<NSString, UIImage> = {
@@ -119,7 +124,7 @@ actor SMBClientActor {
     ///   - image: The downsampled thumbnail image.
     ///   - key: The unique cache key string.
     nonisolated func cacheThumbnail(_ image: UIImage, forKey key: NSString) {
-        thumbnailCache.setObject(image, forKey: key)
+        thumbnailCache.setObject(image, forKey: key, cost: image.estimatedDecodedByteCost)
     }
 
     // MARK: - Share Enumeration & Connection Management

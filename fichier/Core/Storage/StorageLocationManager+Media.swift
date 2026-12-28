@@ -125,7 +125,9 @@ extension StorageLocationManager {
     ) async {
         worker.cacheThumbnail(thumb, forKey: "\(item.id)_thumb" as NSString)
         if let diskKey {
-            await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+            Task(priority: .utility) {
+                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+            }
         }
         if linkFolder {
             MediaCacheManager.shared.linkFolderIcon(
@@ -228,7 +230,7 @@ extension StorageLocationManager {
     /// Progressive video keyframe extractor over SMB using `FichierKit.SMBAVAssetResourceLoaderDelegate`.
     ///
     /// ### Algorithmic Details & Concurrency Control
-    /// 1. Uses `videoThumbnailLimiter.withPermit` to cap simultaneous thumbnail extraction tasks (default max 2),
+    /// 1. Uses `videoThumbnailLimiter.withPermit` to cap simultaneous thumbnail extraction tasks (max 1),
     ///    preventing socket congestion on the SMB server.
     /// 2. Configures `SMBAVAssetResourceLoaderDelegate` with a 256 KB chunk size for efficient range-request header parsing.
     /// 3. Employs `AVAssetImageGenerator` with tight tolerances targeting a standardized 15.0s timestamp,
@@ -280,6 +282,7 @@ extension StorageLocationManager {
                 fileName: validItem.name,
                 fileSize: validItem.size,
                 maxDimension: maxDimension,
+                itemID: item.id,
                 sampleAttempt: sampleAttempt,
                 preferVLC: preferVLC
             )
@@ -331,10 +334,9 @@ extension StorageLocationManager {
             return nil
         }
 
-        // Fast-Path Prefix Read (Linearized / Web-Optimized PDFs)
+        // Fast-Path Prefix Read (Linearized / Web-Optimized PDFs; worker already schedules disk save).
         if let fastThumb = await worker.fetchPDFPrefixThumbnail(for: item, maxDimension: maxDimension) {
             worker.cacheThumbnail(fastThumb, forKey: memoryCacheKey)
-            await MediaCacheManager.shared.saveThumbnailAsync(fastThumb, for: diskKey)
             return fastThumb
         }
         guard !Task.isCancelled else { return nil }
@@ -349,7 +351,9 @@ extension StorageLocationManager {
                 diskKey: diskKey
             ) {
                 worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
-                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                Task(priority: .utility) {
+                    await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                }
                 return thumb
             }
         }
@@ -371,7 +375,9 @@ extension StorageLocationManager {
             let localURL = MediaCacheManager.shared.localDocumentURL(for: item)
             if let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: localURL, maxDimension: maxDimension) {
                 worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
-                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                Task(priority: .utility) {
+                    await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                }
                 return thumb
             }
         }
@@ -436,12 +442,14 @@ extension StorageLocationManager {
             return
         }
         
-        // Persist to disk and RAM
-        await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+        // Store in RAM immediately and persist to disk in background.
         worker.cacheThumbnail(thumb, forKey: memoryCacheKey)
+        Task(priority: .utility) {
+            await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+        }
         
-        // Trigger SwiftUI observation update for this item
-        thumbnailVersions[item.id, default: 0] += 1
+        // Trigger SwiftUI observation update for this item only
+        bumpThumbnailVersion(for: item.id)
     }
     #else
     private func fetchPDFThumbnail(for item: MediaItem, expectedFolderID: String?, maxDimension: CGFloat) async -> UIImage? {
@@ -661,7 +669,7 @@ extension StorageLocationManager {
         let ids = items.map(\.id)
         await worker.removeThumbnailsFromMemory(for: ids)
         for id in ids {
-            thumbnailVersions[id, default: 0] += 1
+            bumpThumbnailVersion(for: id)
         }
         
         await refreshMediaCacheSize()
@@ -672,6 +680,6 @@ extension StorageLocationManager {
     public func invalidateThumbnail(for item: MediaItem) async {
         await MediaCacheManager.shared.invalidateThumbnailCache(for: [item])
         await worker.removeThumbnailsFromMemory(for: [item.id])
-        thumbnailVersions[item.id, default: 0] += 1
+        bumpThumbnailVersion(for: item.id)
     }
 }

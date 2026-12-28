@@ -160,8 +160,29 @@ public final class StorageLocationManager {
     /// Identifier representing the current connection session, used for cache partitioning.
     public private(set) var currentConnectionID: String = ""
     
-    /// Tracks dynamic thumbnail generation tokens per media item, allowing observing SwiftUI views to react to on-the-fly upgrades.
-    public internal(set) var thumbnailVersions: [String: Int] = [:]
+    /// Tracks dynamic thumbnail generation counts per media item (read via `thumbnailVersionToken(for:)`
+    /// in SwiftUI views so one item's upgrade does not invalidate unrelated grid cells).
+    @ObservationIgnored public internal(set) var thumbnailVersions: [String: Int] = [:]
+
+    /// Per-item observable tokens mirroring `thumbnailVersions` for fine-grained SwiftUI invalidation.
+    @ObservationIgnored private var thumbnailVersionTokens: [String: ThumbnailVersionToken] = [:]
+
+    /// Returns a stable per-item observable token whose `version` increments only when `itemID` changes.
+    public func thumbnailVersionToken(for itemID: String) -> ThumbnailVersionToken {
+        if let existing = thumbnailVersionTokens[itemID] {
+            return existing
+        }
+        let token = ThumbnailVersionToken(version: thumbnailVersions[itemID] ?? 0)
+        thumbnailVersionTokens[itemID] = token
+        return token
+    }
+
+    /// Increments the thumbnail version for `itemID`, notifying only observers of that item.
+    public func bumpThumbnailVersion(for itemID: String) {
+        let nextVersion = (thumbnailVersions[itemID] ?? 0) + 1
+        thumbnailVersions[itemID] = nextVersion
+        thumbnailVersionTokens[itemID]?.version = nextVersion
+    }
     
     /// In-flight asynchronous folder scanning task, cancelled when switching folders rapidly.
     var loadFolderTask: Task<Void, Never>?
@@ -185,7 +206,8 @@ public final class StorageLocationManager {
     let photosWorker: PhotoLibraryActor
     
     /// Concurrency limiter preventing socket saturation during parallel video keyframe extraction.
-    let videoThumbnailLimiter = SMBVideoThumbnailLimiter(maxConcurrent: 2)
+    /// Bounds concurrent SMB video frame extraction to match `AMSMB2Client`'s serialized connection.
+    let videoThumbnailLimiter = SMBVideoThumbnailLimiter(maxConcurrent: 1)
 
     /// Background task pre-generating thumbnails for offscreen items once visible loads finish.
     var backgroundThumbnailTask: Task<Void, Never>?
@@ -339,8 +361,6 @@ public final class StorageLocationManager {
             if let remembered = lastSelectedFolderPerLocation[locID],
                albums.contains(where: { $0.id == remembered.id }) || remembered.id == rootWithChildren.id {
                 await selectAndLoadFolder(remembered)
-            } else if let firstAlbum = albums.first {
-                await selectAndLoadFolder(firstAlbum)
             } else {
                 await selectAndLoadFolder(rootWithChildren)
             }
@@ -464,9 +484,7 @@ public final class StorageLocationManager {
             rootWithChildren.children = albums.isEmpty ? nil : albums
             self.folderTree = [rootWithChildren]
             self.isLoading = false
-            if let target = selectedFolder ?? albums.first {
-                await selectAndLoadFolder(target)
-            }
+            await selectAndLoadFolder(selectedFolder ?? rootWithChildren)
         } catch {
             self.errorMessage = error.localizedDescription
             self.isLoading = false
@@ -545,6 +563,7 @@ public final class StorageLocationManager {
         selectedFolder = nil
         pictures = []
         loadedFolderID = nil
+        thumbnailVersionTokens.removeAll()
         
         await localWorker.deactivateCurrentLocation()
         await worker.setActiveFolder(id: nil)

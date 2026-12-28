@@ -4,12 +4,14 @@
 //
 
 import SwiftUI
+import UIKit
 import Wappn
 import FichierKit
 
 /// tvOS application entry point.
 @main
 public struct FichierTVApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var themeStore = FichierThemeStore.shared
 
     public init() {
@@ -29,6 +31,41 @@ public struct FichierTVApp: App {
         WindowGroup {
             TVRootMediaBrowserView()
                 .fichierThemeRoot(store: themeStore)
+                .task {
+                    let warnings = NotificationCenter.default.notifications(
+                        named: UIApplication.didReceiveMemoryWarningNotification
+                    )
+                    for await _ in warnings {
+                        guard !Task.isCancelled else { break }
+                        await SMBImageLoader.shared.clearCache()
+                        await SMBVideoThumbnailLoader.shared.clearCache()
+                        await PhotoThumbnailLoader.shared.clearCache()
+                    }
+                }
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .inactive || newPhase == .background {
+                        flushStoresForBackground()
+                    }
+                }
+        }
+    }
+
+    @MainActor
+    private func flushStoresForBackground() {
+        VideoPlaybackStore.shared.flush()
+        var taskID: UIBackgroundTaskIdentifier = .invalid
+        taskID = UIApplication.shared.beginBackgroundTask(withName: "FlushMediaDetailStore") {
+            if taskID != .invalid {
+                UIApplication.shared.endBackgroundTask(taskID)
+                taskID = .invalid
+            }
+        }
+        Task { @MainActor in
+            await MediaDetailStore.shared.flush()
+            if taskID != .invalid {
+                UIApplication.shared.endBackgroundTask(taskID)
+                taskID = .invalid
+            }
         }
     }
 }

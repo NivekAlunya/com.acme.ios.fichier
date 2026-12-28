@@ -142,6 +142,8 @@ struct AppSettingsView: View {
                             Label(style.localizedTitle, systemImage: style.iconName).tag(style)
                         }
                     }
+                    .tint(activeTheme.accent)
+                    .id(activeTheme.id)
                     
                     SlideshowDurationPickerView(selection: $slideshowInterval)
                 }
@@ -152,18 +154,24 @@ struct AppSettingsView: View {
                         Label(.Strings.galleryViewModeGrid, systemImage: "square.grid.2x2").tag(ViewMode.grid)
                         Label(.Strings.galleryViewModeList, systemImage: "list.bullet").tag(ViewMode.list)
                     }
+                    .tint(activeTheme.accent)
+                    .id(activeTheme.id)
                     
                     Picker(.Strings.galleryPickerGridSize, selection: $gridSize) {
                         ForEach(GridSize.allCases) { size in
                             Label(size.localizedTitle, systemImage: size.iconName).tag(size)
                         }
                     }
+                    .tint(activeTheme.accent)
+                    .id(activeTheme.id)
                     
                     Picker(.Strings.galleryMenuSortBy, selection: $sortOption) {
                         ForEach(SortOption.allCases) { option in
                             Label(option.localizedTitle, systemImage: option.iconName).tag(option)
                         }
                     }
+                    .tint(activeTheme.accent)
+                    .id(activeTheme.id)
                 }
                 
                 // 5. PDF Reader Defaults
@@ -174,6 +182,8 @@ struct AppSettingsView: View {
                             Label(mode.localizedTitle, systemImage: mode.iconName).tag(mode)
                         }
                     }
+                    .tint(activeTheme.accent)
+                    .id(activeTheme.id)
                 }
                 #endif
                 

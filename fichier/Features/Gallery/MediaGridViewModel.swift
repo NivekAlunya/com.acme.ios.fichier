@@ -427,7 +427,7 @@ final class MediaGridViewModel {
             }
             return [url]
         } catch {
-            loge("Failed to download \(item.name) to file: \(error.localizedDescription)")
+            loge("Failed to download [redacted] to file: \(error.localizedDescription)")
             return []
         }
     }
@@ -459,7 +459,7 @@ final class MediaGridViewModel {
                 }
                 downloadedURLs.append(url)
             } catch {
-                loge("Failed to download \(item.name) to file: \(error.localizedDescription)")
+                loge("Failed to download [redacted] to file: \(error.localizedDescription)")
             }
         }
         return downloadedURLs
@@ -491,11 +491,8 @@ final class MediaGridViewModel {
             } else {
                 if let progress {
                     let localURL = try await manager.downloadItemToFile(for: item, progress: progress)
-                    guard let image = UIImage(contentsOfFile: localURL.path) else {
-                        return false
-                    }
                     #if !os(tvOS)
-                    try await PhotoLibrarySaver.saveImageToPhotos(image)
+                    try await PhotoLibrarySaver.saveImageToPhotos(at: localURL)
                     #endif
                 } else {
                     guard let image = await manager.downloadImage(for: item) else {
@@ -508,7 +505,7 @@ final class MediaGridViewModel {
             }
             return true
         } catch {
-            loge("Failed to save \(item.name): \(error.localizedDescription)")
+            loge("Failed to save [redacted]: \(error.localizedDescription)")
             return false
         }
     }

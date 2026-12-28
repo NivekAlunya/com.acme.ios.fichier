@@ -206,5 +206,115 @@ struct ThumbnailCachingAndCancellationTests {
         #expect(result == nil)
         #expect(await client.readFileCalls.isEmpty)
     }
+
+    @Test("SMBClientActor thumbnailCache enforces finite count and byte cost limits")
+    func thumbnailCacheIsBounded() {
+        let worker = SMBClientActor()
+        #expect(worker.thumbnailCache.countLimit == 180)
+        #expect(worker.thumbnailCache.totalCostLimit > 0)
+        #expect(worker.thumbnailCache.totalCostLimit <= 64 * 1024 * 1024)
+    }
+
+    @Test("Memory warning notification clears worker thumbnailCache")
+    func memoryWarningClearsWorkerThumbnailCache() async {
+        let worker = SMBClientActor()
+        let manager = StorageLocationManager(worker: worker)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 16)).image { ctx in
+            UIColor.systemRed.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 16, height: 16))
+        }
+        worker.cacheThumbnail(image, forKey: "mem_warn_key" as NSString)
+        #expect(worker.getCachedThumbnail(forKey: "mem_warn_key" as NSString) != nil)
+
+        // Allow the observer Task spawned in init() to subscribe before posting.
+        await Task.yield()
+        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        for _ in 0..<50 {
+            if worker.getCachedThumbnail(forKey: "mem_warn_key" as NSString) == nil {
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(worker.getCachedThumbnail(forKey: "mem_warn_key" as NSString) == nil)
+        _ = manager
+    }
+
+    @Test("fetchFullImage enforces subtype-aware download byte caps and skips oversized items")
+    func fetchFullImageEnforcesDownloadByteCap() async {
+        let pngData = makeTestPNGData()
+        let fileKey = "Media/Folder/full.png"
+        let rawKey = "Media/Folder/photo.cr2"
+        let client = MockSMBClient(
+            shares: ["Media"],
+            directoryContents: [:],
+            fileData: [fileKey: pngData, rawKey: pngData]
+        )
+        let (manager, defaults, suiteName) = await makeManager(client: client)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let oversizedRaw = MediaItem(
+            locationID: "alice@nas.local",
+            name: "huge.dng",
+            rootName: "Media",
+            path: "/Folder/huge.dng",
+            isDirectory: false,
+            size: SMBImageLoader.maxRawImageDownloadBytes + 1
+        )
+        #expect(await manager.clientActor.fetchFullImage(for: oversizedRaw) == nil)
+
+        let oversizedRaster = MediaItem(
+            locationID: "alice@nas.local",
+            name: "huge.png",
+            rootName: "Media",
+            path: "/Folder/huge.png",
+            isDirectory: false,
+            size: SMBImageLoader.maxFullImageDownloadBytes + 1
+        )
+        #expect(await manager.clientActor.fetchFullImage(for: oversizedRaster) == nil)
+        #expect(await client.readFileCalls.isEmpty)
+
+        let largeRaw = MediaItem(
+            locationID: "alice@nas.local",
+            name: "photo.cr2",
+            rootName: "Media",
+            path: "/Folder/photo.cr2",
+            isDirectory: false,
+            size: 65 * 1024 * 1024
+        )
+        #expect(await manager.clientActor.fetchFullImage(for: largeRaw) != nil)
+
+        let normalItem = MediaItem(
+            locationID: "alice@nas.local",
+            name: "full.png",
+            rootName: "Media",
+            path: "/Folder/full.png",
+            isDirectory: false,
+            size: Int64(pngData.count)
+        )
+        #expect(await manager.clientActor.fetchFullImage(for: normalItem) != nil)
+        #expect(await client.readFileMaxBytes == [
+            SMBImageLoader.maxRawImageDownloadBytes,
+            SMBImageLoader.maxFullImageDownloadBytes
+        ])
+    }
+
+    @Test("bumpThumbnailVersion updates only the targeted ThumbnailVersionToken")
+    func bumpThumbnailVersionTargetsSingleToken() async {
+        let client = MockSMBClient(shares: ["Media"])
+        let (manager, defaults, suiteName) = await makeManager(client: client)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let tokenA = manager.thumbnailVersionToken(for: "item-a")
+        let tokenB = manager.thumbnailVersionToken(for: "item-b")
+        #expect(tokenA.version == 0)
+        #expect(tokenB.version == 0)
+
+        manager.bumpThumbnailVersion(for: "item-a")
+
+        #expect(tokenA.version == 1)
+        #expect(tokenB.version == 0)
+        #expect(manager.thumbnailVersions["item-a"] == 1)
+        #expect(manager.thumbnailVersions["item-b"] == nil)
+    }
 }
 #endif

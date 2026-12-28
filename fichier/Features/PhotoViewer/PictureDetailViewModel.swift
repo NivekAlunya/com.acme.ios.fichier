@@ -134,6 +134,16 @@ final class PictureDetailViewModel {
         }
     }
 
+    /// Purges cached adjacent slide images on system memory pressure, preserving the displayed photo.
+    func handleMemoryWarning() {
+        let currentID = currentItem.id
+        let preserved = slideImageCache[currentID] ?? currentImage
+        slideImageCache.removeAll()
+        if let preserved {
+            slideImageCache[currentID] = preserved
+        }
+    }
+
     // MARK: - Lookahead Prefetching
 
     /// Cancels any active prefetch task for upcoming photos.

@@ -109,9 +109,8 @@ nonisolated extension MediaCacheManager {
         let sourceKey = thumbnailKey(for: source)
         let destKey = thumbnailKey(for: destination)
 
-        let sourceURL = thumbnailsDirectory.appendingPathComponent("\(sourceKey).jpg")
-        let destURL = thumbnailsDirectory.appendingPathComponent("\(destKey).jpg")
-
+        let sourceURL = thumbnailsDirectory.appendingPathComponent("\(sourceKey).\(Self.thumbnailFileExtension)")
+        let destURL = thumbnailsDirectory.appendingPathComponent("\(destKey).\(Self.thumbnailFileExtension)")
         await diskActor.migrateFile(from: sourceURL, to: destURL)
 
         if source.isPDF {

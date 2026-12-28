@@ -188,5 +188,43 @@ struct TVAudioPlayerViewModelTests {
         vm.switchEngine()
         #expect(vm.activeEngineKind == .native)
     }
+
+    @Test("Shared playback client is not disconnected on release, while dedicated client is disconnected")
+    func playbackClientOwnershipAndDisconnect() async {
+        let track = makeAudioItem(name: "song.mp3")
+        let vm = TVAudioPlayerViewModel(
+            initialItem: track,
+            tracks: [track],
+            remoteCommandBridge: StubRemoteCommandBridge()
+        )
+        defer { vm.tearDown() }
+
+        let server = SavedSMBConnection(host: "nas.local", username: "alice", lastConnected: Date(timeIntervalSince1970: 0))
+        let sharedClient = DisconnectTrackingSMBClient()
+        let sharesSource = SharesMediaSource(server: server, client: sharedClient)
+
+        let acquired = vm.acquirePlaybackClient(from: sharesSource)
+        #expect(acquired.client === sharedClient)
+        #expect(!acquired.createdDedicated)
+        #expect(!vm.ownsDedicatedPlaybackClient)
+
+        vm.releaseDedicatedPlaybackClient()
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(vm.dedicatedPlaybackClient == nil)
+        #expect(await sharedClient.disconnectCalls == 0)
+
+        let dedicatedClient = DisconnectTrackingSMBClient()
+        vm.dedicatedPlaybackClient = dedicatedClient
+        vm.ownsDedicatedPlaybackClient = true
+        vm.releaseDedicatedPlaybackClient()
+        #expect(vm.dedicatedPlaybackClient == nil)
+        #expect(!vm.ownsDedicatedPlaybackClient)
+
+        for _ in 0..<50 {
+            if await dedicatedClient.disconnectCalls == 1 { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await dedicatedClient.disconnectCalls == 1)
+    }
 }
 #endif

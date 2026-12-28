@@ -143,7 +143,7 @@ struct MediaSelectionBottomBar: View {
                     } label: {
                         Image(systemName: "pencil")
                             .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(selectedCount == 1 && onRename != nil ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(selectedCount == 1 && onRename != nil ? theme.accent : Color.secondary)
                             .frame(width: 28, height: 28)
                     }
                     .buttonStyle(.plain)
@@ -157,7 +157,7 @@ struct MediaSelectionBottomBar: View {
                     } label: {
                         Image(systemName: "folder")
                             .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(selectedCount > 0 ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(selectedCount > 0 ? theme.accent : Color.secondary)
                             .frame(width: 28, height: 28)
                     }
                     .buttonStyle(.plain)

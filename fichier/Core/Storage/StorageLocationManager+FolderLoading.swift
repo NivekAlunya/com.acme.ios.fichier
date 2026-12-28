@@ -139,7 +139,7 @@ extension StorageLocationManager {
             folderTree = updateTreeNodes(in: folderTree, targetID: targetID, children: subfolders)
             isLoading = false
             scheduleBackgroundThumbnailPrefetch()
-            logi("Folder '\(folder.shareName)' path '\(folder.path)': \(subfolders.count) subfolders, \(foundPictures.count) items")
+            logi("Folder [redacted]: \(subfolders.count) subfolders, \(foundPictures.count) items")
         } catch is CancellationError {
             // Clean up loading flag only if this folder was not superseded by a newer selection
             if folderGeneration == expectedGeneration, activeFolderID == targetID {
@@ -153,7 +153,7 @@ extension StorageLocationManager {
             }
             errorMessage = String(localized: .Strings.networkingErrorLoadFolderFailed(folder.name, error.localizedDescription))
             isLoading = false
-            loge("Error scanning folder \(folder.shareName)/\(folder.path): \(error.localizedDescription)")
+            loge("Error scanning folder [redacted]: \(error.localizedDescription)")
         }
     }
 
@@ -205,7 +205,7 @@ extension StorageLocationManager {
             }
             self.folderTree = updateTreeNodes(in: self.folderTree, targetID: folder.id, children: subfolders)
         } catch {
-            loge("Failed to expand tree at \(folder.shareName)/\(folder.path): \(error.localizedDescription)")
+            loge("Failed to expand tree at [redacted]: \(error.localizedDescription)")
         }
     }
 

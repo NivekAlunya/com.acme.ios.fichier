@@ -178,6 +178,7 @@ public final class AudioPlayerController {
         coverTask?.cancel()
         coverTask = nil
         tearDownEngineOnly()
+        releasePlaybackSMBClient()
         nowPlaying.tearDown()
         if deactivateAudioSession {
             VideoAudioSessionCoordinator.enqueueSessionDeactivation()
@@ -285,16 +286,27 @@ public final class AudioPlayerController {
     }
 
     private func resolvePlaybackSMBClient() async -> (any SMBClientProtocol)? {
-        if let playbackSMBClient {
-            return playbackSMBClient
-        }
         if let activeServer = await manager.clientActor.activeServerConnection() {
+            if let existing = playbackSMBClient, await existing.server.id == activeServer.id {
+                return existing
+            }
+            releasePlaybackSMBClient()
             let serverPassword = await manager.password(for: activeServer)
+            guard !Task.isCancelled else { return nil }
             let dedicated = AMSMB2Client(server: activeServer, password: serverPassword, label: "audio-playback")
             playbackSMBClient = dedicated
             return dedicated
         }
+        releasePlaybackSMBClient()
         return await manager.clientActor.activeClient()
+    }
+
+    private func releasePlaybackSMBClient() {
+        guard let client = playbackSMBClient else { return }
+        playbackSMBClient = nil
+        Task {
+            await client.disconnect()
+        }
     }
 
     private func setupNativeEngine(

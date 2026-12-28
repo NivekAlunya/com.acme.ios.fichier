@@ -137,15 +137,27 @@ extension VideoPlayerController {
     /// Returns a dedicated `AMSMB2Client` for native `AVPlayer` streaming so playback never contends
     /// with gallery thumbnails on the shared browser SMB connection.
     func resolvePlaybackSMBClient() async -> (any SMBClientProtocol)? {
-        if let playbackSMBClient {
-            return playbackSMBClient
-        }
         if let activeServer = await manager.clientActor.activeServerConnection() {
+            if let existing = playbackSMBClient, await existing.server.id == activeServer.id {
+                return existing
+            }
+            releasePlaybackSMBClient()
             let serverPassword = await manager.password(for: activeServer)
+            guard !Task.isCancelled else { return nil }
             let dedicated = AMSMB2Client(server: activeServer, password: serverPassword, label: "playback")
             playbackSMBClient = dedicated
             return dedicated
         }
+        releasePlaybackSMBClient()
         return await manager.clientActor.activeClient()
+    }
+
+    /// Clears and disconnects the dedicated playback SMB client so TCP sockets are released promptly.
+    func releasePlaybackSMBClient() {
+        guard let client = playbackSMBClient else { return }
+        playbackSMBClient = nil
+        Task {
+            await client.disconnect()
+        }
     }
 }

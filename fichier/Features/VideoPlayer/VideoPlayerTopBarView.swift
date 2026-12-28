@@ -158,6 +158,7 @@ public struct VideoPlayerTopBarView: View {
     /// Previous video button.
     private var previousButton: some View {
         Button {
+            controller.resetAutoHideTimer()
             controller.goToPrevious()
         } label: {
             Image(systemName: "chevron.left")
@@ -174,6 +175,7 @@ public struct VideoPlayerTopBarView: View {
     /// Next video button.
     private var nextButton: some View {
         Button {
+            controller.resetAutoHideTimer()
             controller.goToNext()
         } label: {
             Image(systemName: "chevron.right")
@@ -363,6 +365,7 @@ public struct VideoPlayerTopBarView: View {
         HStack(spacing: spacing) {
             Button {
                 FavoritesManager.shared.toggleFavorite(controller.currentItem)
+                controller.resetAutoHideTimer()
             } label: {
                 Image(systemName: FavoritesManager.shared.isFavorite(controller.currentItem) ? "heart.fill" : "heart")
                     .font(.system(size: 17, weight: .medium))
@@ -450,6 +453,13 @@ public struct VideoPlayerTopBarView: View {
                 Text(.Strings.videoPlayerConfirmDownloadToFilesMessage(controller.currentItem.name))
             } else {
                 Text(.Strings.galleryConfirmSaveVideoMessage(controller.currentItem.name))
+            }
+        }
+        .onChange(of: pendingDownloadKind) { _, newKind in
+            if newKind != nil {
+                controller.cancelAutoHideTimer()
+            } else {
+                controller.resetAutoHideTimer()
             }
         }
     }

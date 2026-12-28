@@ -43,7 +43,7 @@ public struct MediaThumbnailView: View {
     @State private var image: UIImage?
     
     /// Unique identifier key tracked for item recycling and version updates.
-    @State private var currentKey: String = ""
+    @State private var currentKey: ThumbnailTaskKey?
     
     /// Indicates whether thumbnail generation or download failed.
     @State private var loadFailed: Bool = false
@@ -86,7 +86,6 @@ public struct MediaThumbnailView: View {
                     .resizable()
                     .scaledToFill()
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-                    .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
                     .transition(.opacity)
             } else if item.isPDF && !loadFailed {
@@ -188,8 +187,7 @@ public struct MediaThumbnailView: View {
                 }
             }
         }
-        .animation(.easeOut(duration: 0.15), value: image != nil)
-        .task(id: "\(item.id)-\(manager.thumbnailVersions[item.id] ?? 0)") {
+        .task(id: ThumbnailTaskKey(itemID: item.id, version: manager.thumbnailVersionToken(for: item.id).version)) {
             await loadThumbnail()
         }
     }
@@ -295,7 +293,8 @@ public struct MediaThumbnailView: View {
     
     /// Asynchronously fetches or downloads the thumbnail from cache, updating image state cooperatively.
     private func loadThumbnail() async {
-        let taskKey = "\(item.id)-\(manager.thumbnailVersions[item.id] ?? 0)"
+        let version = manager.thumbnailVersionToken(for: item.id).version
+        let taskKey = ThumbnailTaskKey(itemID: item.id, version: version)
         guard prepareLoadState(for: taskKey) else { return }
 
         if let cached = await manager.cachedThumbnail(for: item, maxDimension: maxDimension) {
@@ -321,9 +320,9 @@ public struct MediaThumbnailView: View {
         }
     }
 
-    private func prepareLoadState(for taskKey: String) -> Bool {
+    private func prepareLoadState(for taskKey: ThumbnailTaskKey) -> Bool {
         if currentKey != taskKey {
-            if !currentKey.hasPrefix("\(item.id)-") {
+            if currentKey?.itemID != taskKey.itemID {
                 // Different media item (cell reuse): discard stale thumbnail immediately
                 self.image = nil
             }

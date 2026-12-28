@@ -231,7 +231,7 @@ extension StorageLocationManager {
                 self.currentFolders[idx] = renamedItem
             }
         }
-        self.thumbnailVersions[renamedItem.id, default: 0] += 1
+        self.bumpThumbnailVersion(for: renamedItem.id)
     }
 
     private func updateFolderHierarchyAfterRename(from item: MediaItem, to renamedItem: MediaItem) async {

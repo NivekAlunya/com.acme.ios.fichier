@@ -11,6 +11,7 @@ import FichierKit
 struct AudioQueueSheetView: View {
     var controller: AudioPlayerController
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.fichierTheme) private var theme
 
     var body: some View {
         NavigationStack {
@@ -30,7 +31,7 @@ struct AudioQueueSheetView: View {
                                 Text((track.name as NSString).deletingPathExtension)
                                     .font(.body)
                                     .fontWeight(track.id == controller.currentItem.id ? .semibold : .regular)
-                                    .foregroundStyle(track.id == controller.currentItem.id ? Color.accentColor : Color.primary)
+                                    .foregroundStyle(track.id == controller.currentItem.id ? theme.playerAccent : Color.primary)
                                     .lineLimit(1)
 
                                 Text(MediaItemFormatStyle.label(for: track))
@@ -42,7 +43,7 @@ struct AudioQueueSheetView: View {
 
                             if track.id == controller.currentItem.id {
                                 Image(systemName: controller.playbackState.isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(theme.playerAccent)
                             }
                         }
                         .contentShape(Rectangle())

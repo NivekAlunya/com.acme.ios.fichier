@@ -417,7 +417,7 @@ extension TVVideoPlayerViewModel {
 
     // MARK: - Button Row Navigation
 
-    private func moveButtonFocus(forward: Bool) {
+    func moveButtonFocus(forward: Bool) {
         let order: [TVVideoPlayerButtonKind] = activeEngineKind == .native
             ? [.previous, .playPause, .next, .chapters, .tracks, .speed, .pip, .favorite, .switchEngine]
             : [.previous, .playPause, .next, .chapters, .tracks, .speed, .favorite, .switchEngine]

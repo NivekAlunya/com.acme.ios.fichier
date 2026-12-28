@@ -114,4 +114,25 @@ struct PictureDetailViewModelTests {
         cache.removeAll()
         #expect(cache["item2"] == nil)
     }
+
+    @Test("handleMemoryWarning clears adjacent cached slides while keeping current image")
+    func handleMemoryWarningPreservesCurrentOnly() {
+        let first = makePhoto("1.jpg")
+        let second = makePhoto("2.jpg")
+        let viewModel = PictureDetailViewModel(
+            manager: StorageLocationManager(),
+            pictures: [first, second],
+            initialItem: first
+        )
+        let img1 = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).image { _ in }
+        let img2 = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).image { _ in }
+        viewModel.currentImage = img1
+        viewModel.slideImageCache[first.id] = img1
+        viewModel.slideImageCache[second.id] = img2
+
+        viewModel.handleMemoryWarning()
+
+        #expect(viewModel.slideImageCache[first.id] != nil)
+        #expect(viewModel.slideImageCache[second.id] == nil)
+    }
 }

@@ -54,7 +54,7 @@ extension SMBClientActor {
             return await decodeAndCacheThumbnail(from: data, diskKey: diskKey, memoryCacheKey: memoryCacheKey)
         } catch {
             if !Task.isCancelled {
-                loge("Failed to load thumbnail at \(item.shareName)/\(item.path): \(error.localizedDescription)")
+                loge("Failed to load thumbnail at [redacted]: \(error.localizedDescription)")
             }
             return nil
         }
@@ -79,7 +79,7 @@ extension SMBClientActor {
             return cached
         }
         if let diskCached = MediaCacheManager.shared.getThumbnail(for: diskKey) {
-            thumbnailCache.setObject(diskCached, forKey: memoryCacheKey)
+            cacheThumbnail(diskCached, forKey: memoryCacheKey)
             return diskCached
         }
         return nil
@@ -102,18 +102,17 @@ extension SMBClientActor {
         memoryCacheKey: NSString
     ) async -> UIImage? {
         let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
-            guard let decoded = SMBImageLoader.decodeDownsampledImage(
+            SMBImageLoader.decodeDownsampledImage(
                 from: data,
                 maxPixelSize: MediaCacheManager.standardThumbnailDimension
-            ) ?? AnimatedImageDecoder.decode(from: data) else {
-                return nil
-            }
-            MediaCacheManager.shared.saveThumbnail(decoded, for: diskKey)
-            return decoded
+            )
         }.value
 
         if let image {
-            thumbnailCache.setObject(image, forKey: memoryCacheKey)
+            cacheThumbnail(image, forKey: memoryCacheKey)
+            Task(priority: .utility) {
+                await MediaCacheManager.shared.saveThumbnailAsync(image, for: diskKey)
+            }
         }
         return image
     }
@@ -136,7 +135,7 @@ extension SMBClientActor {
 
         // 2. Persistent On-Disk Cache check
         if let diskCached = MediaCacheManager.shared.getThumbnail(for: diskKey) {
-            thumbnailCache.setObject(diskCached, forKey: memoryCacheKey)
+            cacheThumbnail(diskCached, forKey: memoryCacheKey)
             return diskCached
         }
 
@@ -154,13 +153,15 @@ extension SMBClientActor {
             let prefixData = try await client.readFileData(share: item.shareName, path: item.smbRelativePath, maxBytes: prefixLength)
             if !prefixData.isEmpty,
                let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: prefixData, maxDimension: maxDimension) {
-                thumbnailCache.setObject(thumb, forKey: memoryCacheKey)
-                MediaCacheManager.shared.saveThumbnail(thumb, for: diskKey)
+                cacheThumbnail(thumb, forKey: memoryCacheKey)
+                Task(priority: .utility) {
+                    await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+                }
                 return thumb
             }
         } catch {
             if !Task.isCancelled {
-                logw("Fast-path prefix read failed at \(item.shareName)/\(item.path): \(error.localizedDescription)")
+                logw("Fast-path prefix read failed at [redacted]: \(error.localizedDescription)")
             }
         }
         return nil
@@ -229,8 +230,10 @@ extension SMBClientActor {
             preferredTime: MediaCacheManager.defaultVideoThumbnailTime
         ) {
             let memoryCacheKey = "\(item.id)_thumb" as NSString
-            thumbnailCache.setObject(thumb, forKey: memoryCacheKey)
-            MediaCacheManager.shared.saveThumbnail(thumb, for: diskKey)
+            cacheThumbnail(thumb, forKey: memoryCacheKey)
+            Task(priority: .utility) {
+                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+            }
         }
 
         return localURL
@@ -252,8 +255,10 @@ extension SMBClientActor {
         let diskKey = MediaCacheManager.shared.thumbnailKey(for: item)
         if let thumb = MediaCacheManager.shared.generatePDFThumbnail(from: localURL, maxDimension: MediaCacheManager.standardThumbnailDimension) {
             let memoryCacheKey = "\(item.id)_thumb" as NSString
-            thumbnailCache.setObject(thumb, forKey: memoryCacheKey)
-            MediaCacheManager.shared.saveThumbnail(thumb, for: diskKey)
+            cacheThumbnail(thumb, forKey: memoryCacheKey)
+            Task(priority: .utility) {
+                await MediaCacheManager.shared.saveThumbnailAsync(thumb, for: diskKey)
+            }
         }
 
         return localURL
@@ -322,7 +327,7 @@ extension SMBClientActor {
 
     // MARK: - Full Image & EXIF Metadata Fetching
 
-    /// Downloads the full-resolution picture, decoding and caching it in `fullImageCache` for slideshow presentation.
+    /// Downloads the full-resolution picture within size and decode bounds for slideshow presentation.
     func fetchFullImage(for item: MediaItem) async -> UIImage? {
         if Task.isCancelled || item.isVideo { return nil }
 
@@ -331,11 +336,21 @@ extension SMBClientActor {
             return cached
         }
 
+        let maxDownloadBytes = SMBImageLoader.maxDownloadBytes(forFileName: item.name)
+        if item.size > maxDownloadBytes {
+            logw("Skipping full image exceeding \(maxDownloadBytes) bytes")
+            return nil
+        }
+
         guard let client, !Task.isCancelled else { return nil }
 
         do {
-            let data = try await client.readFileData(share: item.shareName, path: item.smbRelativePath, maxBytes: nil)
-            if Task.isCancelled { return nil }
+            let data = try await client.readFileData(
+                share: item.shareName,
+                path: item.smbRelativePath,
+                maxBytes: maxDownloadBytes
+            )
+            if Task.isCancelled || data.isEmpty { return nil }
 
             // Ensure metadata is cached from downloaded full image bytes
             if metadataCache.object(forKey: item.id as NSString) == nil {
@@ -344,19 +359,15 @@ extension SMBClientActor {
             }
 
             let decodedImage = await Task.detached(priority: .userInitiated) { () -> UIImage? in
-                AnimatedImageDecoder.decode(from: data)
+                AnimatedImageDecoder.decode(from: data, maxPixelSize: 3840)
             }.value
             guard let image = decodedImage else { return nil }
 
-            let widthInPixels = image.size.width * image.scale
-            let heightInPixels = image.size.height * image.scale
-            let pixelCost = Int(widthInPixels * heightInPixels * 4.0)
-
-            fullImageCache.setObject(image, forKey: cacheKey, cost: max(data.count, pixelCost))
+            fullImageCache.setObject(image, forKey: cacheKey, cost: max(data.count, image.estimatedDecodedByteCost))
             return image
         } catch {
             if !Task.isCancelled {
-                loge("Failed to load full image at \(item.shareName)/\(item.path): \(error.localizedDescription)")
+                loge("Failed to load full image at [redacted]: \(error.localizedDescription)")
             }
             return nil
         }
@@ -401,8 +412,13 @@ extension SMBClientActor {
                 }
             }
 
-            if Task.isCancelled { return nil }
-            let data = try await client.readFileData(share: item.shareName, path: item.smbRelativePath, maxBytes: nil)
+            let maxDownloadBytes = SMBImageLoader.maxDownloadBytes(forFileName: item.name)
+            if Task.isCancelled || item.size > maxDownloadBytes { return nil }
+            let data = try await client.readFileData(
+                share: item.shareName,
+                path: item.smbRelativePath,
+                maxBytes: maxDownloadBytes
+            )
             if Task.isCancelled { return nil }
             let meta = ImageMetadataExtractor.extract(from: data, fileName: item.name, fileSize: item.formattedSize)
             metadataCache.setObject(PictureEXIFBox(meta), forKey: cacheKey)

@@ -68,7 +68,7 @@ struct FolderPickerRowView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: isSelected ? "folder.fill" : "folder")
-                        .foregroundColor(isEnabled ? (isSelected ? theme.accent : .accentColor) : .secondary)
+                        .foregroundColor(isEnabled ? theme.accent : .secondary)
                         .font(.system(size: 18))
                     
                     Text(folder.name.isEmpty ? folder.rootName : folder.name)

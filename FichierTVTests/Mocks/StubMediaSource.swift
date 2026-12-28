@@ -60,7 +60,7 @@ final class StubMediaSource: MediaSource, Sendable {
                 return sortOrder == .ascending ? lDate < rDate : lDate > rDate
             case .size:
                 return sortOrder == .ascending ? lhs.size < rhs.size : lhs.size > rhs.size
-            case .type:
+            case .type, .kind, .resolution, .duration:
                 return sortOrder == .ascending ? lhs.name < rhs.name : lhs.name > rhs.name
             }
         }

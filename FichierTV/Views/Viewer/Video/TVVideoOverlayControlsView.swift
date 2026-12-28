@@ -274,7 +274,7 @@ public struct TVVideoOverlayControlsView: View {
     private var buttonsRow: some View {
         let buttonStyle = TVOverlayButtonStyle(
             focusedFillColor: engineTintColor,
-            focusedForegroundColor: .white,
+            focusedForegroundColor: theme.onAccentDark,
             font: .subheadline
         )
 

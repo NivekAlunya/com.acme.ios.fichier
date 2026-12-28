@@ -20,6 +20,9 @@ import FichierKit
 public struct LocationsSidebarView: View {
     @Environment(\.fichierTheme) private var theme
 
+    /// Binding controlling the active sidebar row selection for native `NavigationSplitView` navigation.
+    @Binding var selection: SidebarItem?
+
     /// Binding controlling presentation of the new SMB connection sheet.
     @Binding var showingAddRemote: Bool
     
@@ -52,6 +55,7 @@ public struct LocationsSidebarView: View {
     ///   - onSelectFolder: Folder selection handler.
     public init(
         manager: StorageLocationManager,
+        selection: Binding<SidebarItem?>,
         showingAddRemote: Binding<Bool>,
         showingSettings: Binding<Bool>,
         connectingLocationID: String?,
@@ -59,6 +63,7 @@ public struct LocationsSidebarView: View {
         onSelectShare: @escaping (MediaItem) -> Void,
         onSelectFolder: @escaping (MediaItem) -> Void
     ) {
+        self._selection = selection
         self._showingAddRemote = showingAddRemote
         self._showingSettings = showingSettings
         self.connectingLocationID = connectingLocationID
@@ -72,7 +77,7 @@ public struct LocationsSidebarView: View {
     }
     
     public var body: some View {
-        List {
+        List(selection: $selection) {
             Section {
                 if viewModel.manager.allLocations.isEmpty {
                     ContentUnavailableView {
@@ -94,10 +99,18 @@ public struct LocationsSidebarView: View {
                 } else {
                     ForEach(viewModel.sidebarItems) { item in
                         switch item {
+                        case .location(let location) where location.kind == .smb:
+                            smbLocationRow(for: location)
                         case .location(let location):
-                            locationRow(for: location)
+                            locationRowContent(for: location)
+                                .tag(item)
+                                .deleteDisabled(location.kind == .photos)
+                                .contextMenu {
+                                    locationContextMenu(for: location)
+                                }
                         case .share(let share):
                             shareRow(for: share)
+                                .tag(item)
                         }
                     }
                     .onDelete { indexSet in
@@ -214,118 +227,137 @@ public struct LocationsSidebarView: View {
     // MARK: - Row Builders
     
     @ViewBuilder
-    private func locationRow(for location: StorageLocation) -> some View {
+    private func smbLocationRow(for location: StorageLocation) -> some View {
         HStack(spacing: 12) {
             Button {
                 onSelectLocation(location)
             } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: location.systemIcon)
-                        .foregroundColor(location.iconColor(for: theme))
-                        .font(.title3)
-                        .frame(width: 28)
-                    
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(location.name)
-                            .font(.headline)
-                            .foregroundColor(.primary)
-                            .lineLimit(1)
-                        
-                        if let subtitle = location.subtitle {
-                            Text(subtitle)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
-                    
-                    Spacer()
-                }
-                .contentShape(Rectangle())
+                locationLabel(for: location)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            
-            if isConnecting(location) {
-                ProgressView()
-                    .scaleEffect(0.8)
-            } else if isCurrentLocation(location) {
-                if location.kind == .smb {
-                    HStack(spacing: 8) {
-                        Circle()
-                            .fill(theme.secondaryAccent)
-                            .frame(width: 8, height: 8)
-                        
-                        Button {
-                            Task {
-                                await viewModel.manager.disconnect()
-                            }
-                        } label: {
-                            Image(systemName: "eject.fill")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(.secondary)
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(.Strings.connectionButtonDisconnect)
-                    }
-                } else {
+
+            locationTrailingIndicator(for: location)
+        }
+        .deleteDisabled(false)
+        .contextMenu {
+            locationContextMenu(for: location)
+        }
+    }
+
+    @ViewBuilder
+    private func locationRowContent(for location: StorageLocation) -> some View {
+        HStack(spacing: 12) {
+            locationLabel(for: location)
+            locationTrailingIndicator(for: location)
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func locationLabel(for location: StorageLocation) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: location.systemIcon)
+                .foregroundColor(location.iconColor(for: theme))
+                .font(.title3)
+                .frame(width: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(location.name)
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+
+                if let subtitle = location.subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer()
+        }
+    }
+
+    @ViewBuilder
+    private func locationTrailingIndicator(for location: StorageLocation) -> some View {
+        if isConnecting(location) {
+            ProgressView()
+                .scaleEffect(0.8)
+        } else if isCurrentLocation(location) {
+            if location.kind == .smb {
+                HStack(spacing: 8) {
                     Circle()
                         .fill(theme.secondaryAccent)
                         .frame(width: 8, height: 8)
-                }
-            }
-        }
-        .deleteDisabled(location.kind == .photos)
-        .contextMenu {
-            if isCurrentLocation(location) && location.kind == .smb {
-                Button(role: .destructive) {
-                    Task {
-                        await viewModel.manager.disconnect()
+
+                    Button {
+                        Task {
+                            await viewModel.manager.disconnect()
+                        }
+                    } label: {
+                        Image(systemName: "eject.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(.secondary)
                     }
-                } label: {
-                    Label(.Strings.connectionButtonDisconnect, systemImage: "eject")
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(.Strings.connectionButtonDisconnect)
                 }
-            }
-            if location.kind != .photos {
-                Button(role: .destructive) {
-                    Task {
-                        await viewModel.manager.removeLocation(location)
-                    }
-                } label: {
-                    Label(.Strings.sidebarActionRemoveLocation, systemImage: "trash")
-                }
+            } else {
+                Circle()
+                    .fill(theme.secondaryAccent)
+                    .frame(width: 8, height: 8)
             }
         }
     }
-    
+
+    @ViewBuilder
+    private func locationContextMenu(for location: StorageLocation) -> some View {
+        if isCurrentLocation(location) && location.kind == .smb {
+            Button(role: .destructive) {
+                Task {
+                    await viewModel.manager.disconnect()
+                }
+            } label: {
+                Label(.Strings.connectionButtonDisconnect, systemImage: "eject")
+            }
+        }
+        if location.kind != .photos {
+            Button(role: .destructive) {
+                Task {
+                    await viewModel.manager.removeLocation(location)
+                }
+            } label: {
+                Label(.Strings.sidebarActionRemoveLocation, systemImage: "trash")
+            }
+        }
+    }
+
     @ViewBuilder
     private func shareRow(for share: MediaItem) -> some View {
-        Button {
-            onSelectShare(share)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "externaldrive.connected.to.line.below")
-                    .foregroundColor(isShareSelected(share) ? .accentColor : .secondary)
-                    .font(.body)
-                    .frame(width: 20)
-                
-                Text(share.name)
-                    .font(.subheadline)
-                    .fontWeight(isShareSelected(share) ? .semibold : .regular)
-                    .foregroundColor(isShareSelected(share) ? .primary : .secondary)
-                    .lineLimit(1)
-                
-                Spacer()
-                
-                if isShareSelected(share) {
-                    Image(systemName: "checkmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundColor(.accentColor)
-                }
+        HStack(spacing: 10) {
+            Image(systemName: "externaldrive.connected.to.line.below")
+                .foregroundColor(isShareSelected(share) ? theme.accent : .secondary)
+                .font(.body)
+                .frame(width: 20)
+
+            Text(share.name)
+                .font(.subheadline)
+                .fontWeight(isShareSelected(share) ? .semibold : .regular)
+                .foregroundColor(isShareSelected(share) ? .primary : .secondary)
+                .lineLimit(1)
+
+            Spacer()
+
+            if isShareSelected(share) {
+                Image(systemName: "checkmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(theme.accent)
             }
-            .padding(.leading, 32)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .padding(.leading, 32)
+        .contentShape(Rectangle())
         .deleteDisabled(true)
     }
     
