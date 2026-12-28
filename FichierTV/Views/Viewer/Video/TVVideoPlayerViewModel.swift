@@ -514,7 +514,7 @@ public final class TVVideoPlayerViewModel {
             return existing
         }
         let candidate = sharesSource.makePlaybackClient()
-        let isDedicated = (candidate as AnyObject) !== (sharesSource.client as AnyObject)
+        let isDedicated = candidate !== sharesSource.client
         guard !Task.isCancelled, currentItem.id == itemID else {
             if isDedicated {
                 Task { await candidate.disconnect() }

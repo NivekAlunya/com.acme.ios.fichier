@@ -289,7 +289,7 @@ public final class TVAudioPlayerViewModel {
             return (existing, false)
         }
         let candidate = sharesSource.makePlaybackClient()
-        let isDedicated = (candidate as AnyObject) !== (sharesSource.client as AnyObject)
+        let isDedicated = candidate !== sharesSource.client
         dedicatedPlaybackClient = candidate
         ownsDedicatedPlaybackClient = isDedicated
         return (candidate, isDedicated)
@@ -370,7 +370,7 @@ public final class TVAudioPlayerViewModel {
             }
             guard !Task.isCancelled, self.currentItem.id == itemID else {
                 if createdDedicated,
-                   (self.dedicatedPlaybackClient as AnyObject?) === (streamClient as AnyObject) {
+                   self.dedicatedPlaybackClient === streamClient {
                     self.releaseDedicatedPlaybackClient()
                 }
                 return
