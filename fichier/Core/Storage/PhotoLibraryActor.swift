@@ -157,7 +157,7 @@ public actor PhotoLibraryActor {
     ///   - item: The target `MediaItem`.
     ///   - maxDimension: Maximum pixel bounding box.
     /// - Returns: The final high-quality `UIImage`, or `nil` on failure/cancellation.
-    public func fetchThumbnail(for item: MediaItem, maxDimension: CGFloat = 260) async -> UIImage? {
+    public func fetchThumbnail(for item: MediaItem, maxDimension: CGFloat = MediaCacheManager.standardThumbnailDimension) async -> UIImage? {
         guard let assetID = item.phAssetIdentifier else { return nil }
         return await PhotoThumbnailLoader.shared.loadThumbnail(
             for: assetID,

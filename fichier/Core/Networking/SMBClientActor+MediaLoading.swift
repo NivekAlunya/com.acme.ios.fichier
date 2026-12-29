@@ -28,7 +28,7 @@ extension SMBClientActor {
         let memoryCacheKey = "\(item.id)_thumb" as NSString
         let diskKey = MediaCacheManager.shared.thumbnailKey(
             for: item,
-            dimension: maxDimension
+            dimension: MediaCacheManager.standardThumbnailDimension
         )
 
         if let cached = cachedThumbnail(

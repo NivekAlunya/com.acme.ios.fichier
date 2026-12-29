@@ -29,7 +29,7 @@ extension StorageLocationManager {
     ///   - item: The target media item.
     ///   - maxDimension: Maximum pixel bounding dimension for cache key lookup.
     /// - Returns: A cached `UIImage`, or `nil` if not present in RAM or on disk.
-    public func cachedThumbnail(for item: MediaItem, maxDimension: CGFloat = 260) async -> UIImage? {
+    public func cachedThumbnail(for item: MediaItem, maxDimension: CGFloat = MediaCacheManager.standardThumbnailDimension) async -> UIImage? {
         if let cached = memoryCachedThumbnail(for: item, maxDimension: maxDimension) {
             return cached
         }
@@ -51,7 +51,7 @@ extension StorageLocationManager {
     ///   - item: The target media item.
     ///   - maxDimension: Maximum pixel bounding dimension for downsampling.
     /// - Returns: A decoded, downsampled `UIImage`, or `nil` if loading failed or was cancelled.
-    public func downloadThumbnail(for item: MediaItem, maxDimension: CGFloat = 260) async -> UIImage? {
+    public func downloadThumbnail(for item: MediaItem, maxDimension: CGFloat = MediaCacheManager.standardThumbnailDimension) async -> UIImage? {
         if Task.isCancelled { return nil }
         if let cached = memoryCachedThumbnail(for: item, maxDimension: maxDimension) {
             return cached
@@ -105,10 +105,9 @@ extension StorageLocationManager {
         for item: MediaItem,
         maxDimension: CGFloat
     ) async -> (image: UIImage?, diskKey: String) {
-        let diskDimension = item.isVideo ? MediaCacheManager.standardThumbnailDimension : maxDimension
         let diskKey = MediaCacheManager.shared.thumbnailKey(
             for: item,
-            dimension: diskDimension
+            dimension: MediaCacheManager.standardThumbnailDimension
         )
         if let diskCached = await MediaCacheManager.shared.getThumbnailAsync(for: diskKey) {
             worker.cacheThumbnail(diskCached, forKey: "\(item.id)_thumb" as NSString)
