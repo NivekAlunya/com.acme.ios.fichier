@@ -5,30 +5,34 @@
 //
 
 import Foundation
+import Synchronization
 import FichierKit
 
-actor StubSlideshowSettingsStore: SlideshowSettingsStoreProtocol {
-    private var interval: TimeInterval
-    private var style: SlideshowTransitionStyle
+final class StubSlideshowSettingsStore: SlideshowSettingsStoreProtocol {
+    private struct State: Sendable {
+        var interval: TimeInterval
+        var style: SlideshowTransitionStyle
+    }
+
+    private let state: Mutex<State>
 
     init(interval: TimeInterval = 4.0, style: SlideshowTransitionStyle = .slide) {
-        self.interval = interval
-        self.style = style
+        self.state = Mutex(State(interval: interval, style: style))
     }
 
-    func loadInterval() async -> TimeInterval {
-        interval
+    func loadInterval() -> TimeInterval {
+        state.withLock { $0.interval }
     }
 
-    func saveInterval(_ interval: TimeInterval) async {
-        self.interval = interval
+    func saveInterval(_ interval: TimeInterval) {
+        state.withLock { $0.interval = interval }
     }
 
-    func loadTransitionStyle() async -> SlideshowTransitionStyle {
-        style
+    func loadTransitionStyle() -> SlideshowTransitionStyle {
+        state.withLock { $0.style }
     }
 
-    func saveTransitionStyle(_ style: SlideshowTransitionStyle) async {
-        self.style = style
+    func saveTransitionStyle(_ style: SlideshowTransitionStyle) {
+        state.withLock { $0.style = style }
     }
 }

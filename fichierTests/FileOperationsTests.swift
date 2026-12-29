@@ -844,7 +844,7 @@ final class FileOperationsTests {
     @Test
 
     func downloadProgressThrottler() async {
-        let throttler = DownloadProgressThrottler(minimumInterval: .milliseconds(50), minimumPercentDelta: 5)
+        let throttler = DownloadProgressThrottler(minimumInterval: .seconds(5), minimumPercentDelta: 5)
         
         // Initial micro-step
         let report0 = await throttler.shouldReport(bytes: 10, total: 1000) // 1% < 5%

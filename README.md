@@ -50,7 +50,7 @@ Built with modern **SwiftUI** and structured around **Pure Swift Concurrency**, 
 - **Reading Mode Persistence**: Reading mode preferences (`isBookMode`, `displaysAsBook`) automatically save via `@AppStorage` and can be configured in **App Settings** (`AppSettingsView`).
 - **Leading-Edge Thumbnail Sidebar**: Vertically scrollable glassmorphic thumbnail sidebar (`PDFLeadingThumbnailSidebarView`, `PDFThumbnailItemCell`) with active page/spread tracking, auto-centering scroll synchronization, throttled SMB extraction (`PDFThumbnailLimiter`), and one-tap page jumps.
 - **Dynamic Reading HUD & Keyboard Shortcuts**: Glassmorphic overlay with live page/spread indicator, document title, file size, favorite bookmarking, Share Sheet export (`PDFDetailView`), and keyboard navigation (`b` for book mode, `←` / `→` for page turning, `Esc` to dismiss).
-- **Zero-Latency Local Caching**: Atomic downloads from SMB servers to the document cache directory (`SMBDocuments`) with live byte progress and 560px first-page grid thumbnails.
+- **Zero-Latency Local Caching**: Atomic downloads from SMB servers to the document cache directory (`SMBDocuments`) with live byte progress and 440px first-page grid thumbnails.
 
 ### 📸 Photo Viewer & Slideshow
 - **Deep Zoom & Pan**: Integrated `UIScrollView`-backed zoom (`ZoomableImageView`) providing 1:1 pixel rendering, double-tap zoom, and smooth deceleration.
@@ -75,7 +75,7 @@ Built with modern **SwiftUI** and structured around **Pure Swift Concurrency**, 
 
 ### ⚡ Two-Tier Caching System
 - **Thread-Safe Memory Cache (`ThreadSafeMemoryCache`)**: In-memory LRU cache wrapping `NSCache` with `@unchecked Sendable` isolation for immediate UI responsiveness.
-- **Actor-Isolated Disk Cache (`MediaCacheManager`, `MediaDiskCacheActor`)**: Persistent disk cache standardizing on a 560px master thumbnail dimension (`standardThumbnailDimension`), eliminating redundant re-encodings across grid sizes with real-time size reporting, background 300MB FIFO eviction, and one-tap cache purging.
+- **Actor-Isolated Disk Cache (`MediaCacheManager`, `MediaDiskCacheActor`)**: Persistent disk cache standardizing on a 440px master HEIC thumbnail dimension (`standardThumbnailDimension`), eliminating redundant re-encodings across grid sizes with real-time size reporting, background FIFO eviction (thumbnails 300 MB, videos 2 GB, documents 1 GB; contracted automatically when free disk space is low), and one-tap cache purging.
 - **Extended Video Thumbnailing (`VLCVideoThumbnailActor`, `VLCVideoThumbnailSession`)**: Serialized `VLCKit` (`VLCMediaThumbnailer`) keyframe extraction over loopback HTTP (`SMBStreamingServer`) with watchdog timeouts and concurrency throttling (`SMBVideoThumbnailLimiter`).
 - **Non-Blocking Thumbnail Failure & Playback Fallback (`MediaThumbnailView`)**: Displays a non-interactive play placeholder on timeout/failure (`allowsHitTesting(false)`) alongside a non-interfering top-leading retry trigger.
 
@@ -86,7 +86,7 @@ flowchart LR
     Tier1 -->|Miss| Tier2{"Tier 2: Disk Cache<br/>MediaDiskCacheActor"}
     Tier2 -->|"Hit (2-5ms)"| Promote["Promote to Tier 1"] --> Render
     Tier2 -->|Miss| Remote["Fetch via SMBClientActor / LocalStorageActor"]
-    Remote --> Downsample["Downsample to 560px Standard"]
+    Remote --> Downsample["Downsample to 440px Standard"]
     Downsample --> SaveDisk["Save to Tier 2 Disk"]
     Downsample --> SaveRAM["Save to Tier 1 RAM"]
     Downsample --> Render
@@ -137,7 +137,7 @@ The repository adheres to two strict structural principles across both app targe
 1. **One Definition (`class`, `struct`, `enum`, `actor`, `protocol`) = One File**:
    - **`fichier` (iOS / iPadOS)**: **131** modular Swift source files + **43** test/mock files (**234** Swift Testing `@Test` cases) in `fichierTests/`.
    - **`FichierTV` (tvOS)**: **85** modular Swift source files + **33** test/mock files (**76** Swift Testing `@Test` cases) in `FichierTVTests/`.
-   - **`FichierKit` (Shared SPM Package)**: **179** Swift files (**137** library sources + **42** test/mock/fixture files, **193** Swift Testing `@Test` cases) located alongside the app at `../library/com.acme.swift.package.FichierKit`.
+   - **`FichierKit` (Shared SPM Package)**: **188** Swift files (**142** library sources + **46** test/mock/fixture files, **218** Swift Testing `@Test` cases) located alongside the app at `../library/com.acme.swift.package.FichierKit`.
 2. **Pure Swift Concurrency**: Built on modern Swift concurrency (`actor`, `async/await`, `Task`, `@MainActor`, `Sendable`) with zero legacy locks (`NSLock`, `pthread_mutex`, `os_unfair_lock`, `DispatchSemaphore`) and minimal `Sendable` isolation bridges where Apple's C/Obj-C frameworks require dispatch queues.
 
 ### Multi-Target Workspace Architecture

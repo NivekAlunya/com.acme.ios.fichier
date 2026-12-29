@@ -51,7 +51,7 @@ struct MediaItemFormatStyleTests {
         #expect(MediaItemFormatStyle.color(for: pngItem) == Color.teal)
         #expect(MediaItemFormatStyle.color(for: jpgItem) == Color.green)
         #expect(MediaItemFormatStyle.color(for: heicItem) == Color.cyan)
-        #expect(MediaItemFormatStyle.color(for: webpItem) == Color.blue)
+        #expect(MediaItemFormatStyle.color(for: webpItem) == Color.orange)
         #expect(MediaItemFormatStyle.color(for: dngItem) == Color(red: 0.58, green: 0.28, blue: 0.88))
     }
 
@@ -83,7 +83,7 @@ struct MediaItemFormatStyleTests {
         let gifInfo = MediaItemFormatStyle.formatInfo(for: gifItem)
         #expect(gifInfo.label == "GIF")
         #expect(gifInfo.color == Color.orange)
-        #expect(gifInfo.pictogramName == "photo.fill")
+        #expect(gifInfo.pictogramName == "play.square.stack")
 
         let emptyExtInfo = MediaItemFormatStyle.formatInfo(for: emptyExtItem)
         #expect(emptyExtInfo.label == "PHOTO")

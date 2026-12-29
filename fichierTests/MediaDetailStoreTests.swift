@@ -4,6 +4,7 @@
 //
 
 #if DEBUG
+import Foundation
 import Testing
 import FichierKit
 @testable import Fichier
@@ -12,8 +13,10 @@ import FichierKit
 @MainActor
 struct MediaDetailStoreTests {
 
-    init() {
-        MediaDetailStore.shared.clearCache()
+    private func makeIsolatedStore() -> (store: MediaDetailStore, url: URL) {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("media_detail_ios_test_\(UUID().uuidString).json")
+        return (MediaDetailStore(diskFileURL: url), url)
     }
 
     @Test("Duration formatting handles edge cases and hours")
@@ -49,7 +52,8 @@ struct MediaDetailStoreTests {
 
     @Test("MediaDetailStore cache registration and clearing")
     func mediaDetailStoreCacheAndRegistration() {
-        let store = MediaDetailStore.shared
+        let (store, url) = makeIsolatedStore()
+        defer { try? FileManager.default.removeItem(at: url) }
         let itemID = "item-img-99"
 
         #expect(store.cachedDetail(for: itemID) == nil)
@@ -63,7 +67,8 @@ struct MediaDetailStoreTests {
 
     @Test("resolveDetail returns nil for folders")
     func resolveFolderReturnsNil() async {
-        let store = MediaDetailStore.shared
+        let (store, url) = makeIsolatedStore()
+        defer { try? FileManager.default.removeItem(at: url) }
         let folderItem = MediaSourceItem(
             id: "folder-test",
             name: "Vacation",
@@ -77,7 +82,8 @@ struct MediaDetailStoreTests {
 
     @Test("resolveDetail returns nil for PDFs without backing file")
     func resolvePDFReturnsNil() async {
-        let store = MediaDetailStore.shared
+        let (store, url) = makeIsolatedStore()
+        defer { try? FileManager.default.removeItem(at: url) }
         let pdfItem = MediaSourceItem(
             id: "pdf-test",
             name: "Doc.pdf",
@@ -109,8 +115,8 @@ struct MediaDetailStoreTests {
 
     @Test("Concurrent resolution deduplicates in-flight tasks")
     func concurrentResolutionDeduplication() async {
-        let store = MediaDetailStore.shared
-        store.clearCache()
+        let (store, url) = makeIsolatedStore()
+        defer { try? FileManager.default.removeItem(at: url) }
 
         let folderItem = MediaSourceItem(
             id: "dedup-folder-ios",

@@ -17,8 +17,8 @@ final class StorageLocationPersistenceStoreTests {
     private let store: StorageLocationPersistenceStore
     private let suiteName = "com.acme.ios.fichier.tests.persistence"
 
-    init() {
-        let defaults = UserDefaults(suiteName: suiteName)!
+    init() throws {
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         self.testDefaults = defaults
         self.store = StorageLocationPersistenceStore(userDefaults: defaults)

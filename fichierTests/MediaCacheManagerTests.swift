@@ -156,7 +156,7 @@ struct MediaCacheManagerTests {
     }
 
     @Test("Document cache eviction removes cached document when budget is 0")
-    func documentCacheEvictionAndInvalidation() {
+    func documentCacheEvictionAndInvalidation() async {
         let manager = MediaCacheManager.shared
         let item = MediaItem(
             locationID: "test_loc",
@@ -172,6 +172,10 @@ struct MediaCacheManagerTests {
         #expect(manager.hasCachedDocument(for: item))
 
         manager.evictDocumentsIfNeeded(limitBytes: 0)
+        for _ in 0..<50 {
+            if !manager.hasCachedDocument(for: item) { break }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
         #expect(!manager.hasCachedDocument(for: item))
     }
 

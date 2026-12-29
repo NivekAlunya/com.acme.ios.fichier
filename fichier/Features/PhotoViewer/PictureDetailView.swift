@@ -162,7 +162,7 @@ public struct PictureDetailView: View {
                         withAnimation(viewModel.isPlayingSlideshow ? .easeInOut(duration: 0.8) : .default) { goToNext() }
                     },
                     onShowInfo: {
-                        viewModel.scheduleAutoHideControls()
+                        viewModel.cancelAutoHideTimer()
                         Task {
                             if viewModel.activeMetadata == nil {
                                 self.viewModel.activeMetadata = await viewModel.manager.fetchMetadata(for: viewModel.currentItem)
@@ -175,8 +175,8 @@ public struct PictureDetailView: View {
                         viewModel.scheduleAutoHideControls()
                     },
                     onSaveToCameraRoll: {
+                        viewModel.cancelAutoHideTimer()
                         isConfirmingSaveToPhotos = true
-                        viewModel.scheduleAutoHideControls()
                     }
                 )
                 .padding(.bottom, 20)
@@ -227,6 +227,26 @@ public struct PictureDetailView: View {
                     .presentationDetents([.medium])
                     #endif
             }
+        }
+        .onChange(of: viewModel.showingInfoSheet) { _, isPresented in
+            if isPresented {
+                viewModel.cancelAutoHideTimer()
+            } else {
+                viewModel.scheduleAutoHideControls()
+            }
+        }
+        .onChange(of: isConfirmingSaveToPhotos) { _, isPresented in
+            if isPresented {
+                viewModel.cancelAutoHideTimer()
+            } else {
+                viewModel.scheduleAutoHideControls()
+            }
+        }
+        .onChange(of: slideshowInterval) { _, _ in
+            viewModel.scheduleAutoHideControls()
+        }
+        .onChange(of: transitionStyle) { _, _ in
+            viewModel.scheduleAutoHideControls()
         }
         // Automatic Slideshow loop (Resets timer cleanly whenever user swipes or changes picture)
         .task(id: "\(viewModel.isPlayingSlideshow)-\(viewModel.currentItem.id)-\(slideshowInterval)") {

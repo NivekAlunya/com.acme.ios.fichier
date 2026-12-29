@@ -116,15 +116,7 @@ struct TVBrowserViewModelTests {
         #expect(viewModel.selectedSortKey == .name)
         viewModel.applySort(key: .date)
 
-        // Allow internal preference task to complete
-        for _ in 0..<50 {
-            if await prefStore.preference(for: "photos")?.key == .date {
-                break
-            }
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
-
-        let saved = await prefStore.preference(for: "photos")
+        let saved = prefStore.preference(for: "photos")
         #expect(saved?.key == .date)
     }
 
@@ -161,13 +153,7 @@ struct TVBrowserViewModelTests {
         #expect(viewModel.selectedLayout == .grid)
         #expect(viewModel.items.count == 2)
 
-        for _ in 0..<50 {
-            if await layoutStore.layout(for: "smb://nas.local") == .grid {
-                break
-            }
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
-        #expect(await layoutStore.layout(for: "smb://nas.local") == .grid)
+        #expect(layoutStore.layout(for: "smb://nas.local") == .grid)
 
         // New ViewModel (e.g. entering a subfolder) restores saved .grid layout
         let childViewModel = TVBrowserViewModel(
@@ -182,12 +168,6 @@ struct TVBrowserViewModelTests {
         childViewModel.toggleLayout()
         #expect(childViewModel.selectedLayout == .list)
 
-        for _ in 0..<50 {
-            if await layoutStore.layout(for: "smb://nas.local") == .list {
-                break
-            }
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
         await viewModel.refreshSavedLayout()
         #expect(viewModel.selectedLayout == .list)
     }

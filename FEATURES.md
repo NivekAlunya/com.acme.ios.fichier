@@ -260,7 +260,7 @@ flowchart TD
   - Centered visual progress ring displaying live percentage completion and downloaded byte count.
   - Once cached, future opens load instantly with zero network roundtrips.
 - **Master First-Page Thumbnail Generation**:
-  - Generates high-fidelity 560px first-page previews upon first discovery, cached in `MediaCacheManager` for 0ms gallery grid rendering.
+  - Generates high-fidelity 440px first-page previews upon first discovery, cached in `MediaCacheManager` for 0ms gallery grid rendering.
 
 ---
 
@@ -300,7 +300,8 @@ flowchart TD
 
 - **Two-Tier Cache Architecture**:
   - **Thread-Safe Memory Cache (`ThreadSafeMemoryCache`)**: Fast LRU in-memory RAM cache with `@unchecked Sendable` isolation over `NSCache` for immediate scrolling and instantaneous UI updates.
-  - **Standardized Master Disk Cache (`MediaCacheManager`)**: Persistent disk cache standardizing on a single 560px master thumbnail dimension (`standardThumbnailDimension`) to eliminate redundant re-encodings across grid sizes, with background FIFO eviction and one-tap manual cache clearing.
+  - **Standardized Master Disk Cache (`MediaCacheManager`)**: Persistent disk cache standardizing on a single 440px master HEIC thumbnail dimension (`standardThumbnailDimension`) to eliminate redundant re-encodings across grid sizes, with background FIFO eviction (thumbnails 300 MB, videos 2 GB, documents 1 GB, reduced automatically on low disk space; stale `.part` downloads are purged during the same sweep) and one-tap manual cache clearing.
+  - **Persisted Media Details (`MediaDetailStore`, `MediaDetailDiskStore`)**: Durations, image resolutions and page counts are cached in memory and persisted to disk (debounced, capped at 5,000 entries) so folder re-entries do not re-probe over SMB.
 - **Extended Video Thumbnailing (`FichierKit.VLCVideoThumbnailActor`, `FichierKit.VLCVideoThumbnailSession`)**:
   - Full thumbnail frame extraction for open containers and non-Apple codecs (`.mkv`, `.avi`, `.webm`, `.flv`, `.wmv`, `.ts`, `.ogv`, etc.) powered by VLCKit (`VLCMediaThumbnailer`).
   - Serialized actor execution prevents memory spikes and LibVLC thread contention, with watchdog timeouts preventing hangs on corrupt files.

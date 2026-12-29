@@ -118,13 +118,13 @@ struct ThumbnailReviewRegressionTests {
         let missing = await storageManager.cachedThumbnail(for: item)
         #expect(missing == nil)
 
-        let diskKey = MediaCacheManager.shared.thumbnailKey(for: item)
+        let diskKey = MediaCacheManager.shared.thumbnailKey(for: item, dimension: 260)
         let sampleImage = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).image { ctx in
             ctx.fill(CGRect(x: 0, y: 0, width: 12, height: 12))
         }
         await MediaCacheManager.shared.saveThumbnailAsync(sampleImage, for: diskKey)
 
-        let cached = await storageManager.cachedThumbnail(for: item)
+        let cached = await storageManager.cachedThumbnail(for: item, maxDimension: 260)
         #expect(cached != nil)
 
         await MediaCacheManager.shared.invalidateThumbnailCache(for: [item])

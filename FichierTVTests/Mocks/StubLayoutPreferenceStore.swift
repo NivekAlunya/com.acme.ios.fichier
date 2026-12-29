@@ -5,20 +5,21 @@
 //
 
 import Foundation
+import Synchronization
 import FichierKit
 
-actor StubLayoutPreferenceStore: MediaLayoutPreferenceStoreProtocol {
-    private var storage: [String: MediaSourceLayout]
+final class StubLayoutPreferenceStore: MediaLayoutPreferenceStoreProtocol {
+    private let storage: Mutex<[String: MediaSourceLayout]>
 
     init(initialLayouts: [String: MediaSourceLayout] = [:]) {
-        self.storage = initialLayouts
+        self.storage = Mutex(initialLayouts)
     }
 
-    func saveLayout(_ layout: MediaSourceLayout, for sourceID: String) async {
-        storage[sourceID] = layout
+    func saveLayout(_ layout: MediaSourceLayout, for sourceID: String) {
+        storage.withLock { $0[sourceID] = layout }
     }
 
-    func layout(for sourceID: String) async -> MediaSourceLayout? {
-        storage[sourceID]
+    func layout(for sourceID: String) -> MediaSourceLayout? {
+        storage.withLock { $0[sourceID] }
     }
 }
