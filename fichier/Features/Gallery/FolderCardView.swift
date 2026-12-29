@@ -8,7 +8,7 @@ import FichierKit
 
 /// Portrait edge-to-edge folder card matching `MediaThumbnailCell` and tvOS `TVMediaGridItemView`.
 ///
-/// Renders a 3:4 portrait thumbnail (linked folder icon or `FichierTheme.accent` placeholder) with
+/// Renders a 3:4 portrait thumbnail (linked folder icon, Photos album cover, or `FichierTheme.accent` placeholder) with
 /// top/bottom gradient scrims, top title & favorite indicator, bottom-leading `FOLDER` format capsule,
 /// and bottom-trailing navigation chevron.
 struct FolderCardView: View {
@@ -29,6 +29,9 @@ struct FolderCardView: View {
 
     /// Grid density sizing used for responsive typography, padding, and badge scaling.
     var gridSize: GridSize = .medium
+
+    /// Optional storage manager used to load cover thumbnails for Photos albums.
+    var manager: StorageLocationManager?
 
     /// Linked thumbnail, if one exists.
     @State private var thumbnail: UIImage?
@@ -60,11 +63,16 @@ struct FolderCardView: View {
     }
 
     private func loadThumbnail() async {
-        let loaded = await MediaCacheManager.shared.folderIcon(
-            folderPath: folder.path,
-            shareName: folder.shareName,
-            connectionID: folder.connectionID
-        )
+        let loaded: UIImage?
+        if let manager {
+            loaded = await manager.fetchFolderThumbnail(for: folder)
+        } else {
+            loaded = await MediaCacheManager.shared.folderIcon(
+                folderPath: folder.path,
+                shareName: folder.shareName,
+                connectionID: folder.connectionID
+            )
+        }
         guard !Task.isCancelled else { return }
         thumbnail = loaded
     }

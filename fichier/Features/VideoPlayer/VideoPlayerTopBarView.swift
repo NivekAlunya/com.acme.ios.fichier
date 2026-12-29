@@ -382,6 +382,7 @@ public struct VideoPlayerTopBarView: View {
             if !controller.currentItem.isPhotoAsset {
                 Button {
                     pendingDownloadKind = .saveToPhotos
+                    controller.resetAutoHideTimer()
                 } label: {
                     downloadIconView
                 }
@@ -408,9 +409,16 @@ public struct VideoPlayerTopBarView: View {
             }
             #endif
             
-            AirPlayButtonView()
-                .frame(width: 30, height: 30)
-                .accessibilityLabel(Text(.Strings.videoPlayerActionAirplay))
+            AirPlayButtonView(
+                onBeginPresentingRoutes: {
+                    controller.cancelAutoHideTimer()
+                },
+                onEndPresentingRoutes: {
+                    controller.resetAutoHideTimer()
+                }
+            )
+            .frame(width: 30, height: 30)
+            .accessibilityLabel(Text(.Strings.videoPlayerActionAirplay))
             
             chaptersAndJumpMenu
             
@@ -470,12 +478,14 @@ public struct VideoPlayerTopBarView: View {
             if !controller.currentItem.isPhotoAsset {
                 Button {
                     pendingDownloadKind = .saveToPhotos
+                    controller.resetAutoHideTimer()
                 } label: {
                     Label(.Strings.galleryActionSaveToPhotos, systemImage: "photo")
                 }
             }
             Button {
                 pendingDownloadKind = .downloadToFiles
+                controller.resetAutoHideTimer()
             } label: {
                 Label(.Strings.galleryActionDownloadToFiles, systemImage: "arrow.down.doc")
             }
@@ -508,6 +518,7 @@ public struct VideoPlayerTopBarView: View {
         let isVLC = controller.engineKind == .extended
         return Button {
             controller.switchEngine()
+            controller.resetAutoHideTimer()
         } label: {
             Text(isVLC ? "VLC" : "AV")
                 .font(.system(size: 11, weight: .bold, design: .rounded))

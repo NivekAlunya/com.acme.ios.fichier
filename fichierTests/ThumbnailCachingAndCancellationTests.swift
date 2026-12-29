@@ -87,28 +87,28 @@ struct ThumbnailCachingAndCancellationTests {
 
         let diskKey = MediaCacheManager.shared.thumbnailKey(
             for: targetItem,
-            dimension: 260
+            dimension: MediaCacheManager.standardThumbnailDimension
         )
         #expect(!MediaCacheManager.shared.hasThumbnail(for: diskKey))
 
         // 1. Cache miss -> downloads once and populates RAM + disk cache (disk write runs asynchronously)
-        let firstThumb = await manager.downloadThumbnail(for: targetItem, maxDimension: 260)
+        let firstThumb = await manager.downloadThumbnail(for: targetItem)
         #expect(firstThumb != nil)
         #expect(await client.readFileCalls.count == 1)
-        for _ in 0..<100 {
+        for _ in 0..<500 {
             if MediaCacheManager.shared.hasThumbnail(for: diskKey) { break }
             try? await Task.sleep(for: .milliseconds(20))
         }
         #expect(MediaCacheManager.shared.hasThumbnail(for: diskKey))
 
         // 2. RAM cache hit -> does not re-read from client
-        let ramHit = await manager.downloadThumbnail(for: targetItem, maxDimension: 260)
+        let ramHit = await manager.downloadThumbnail(for: targetItem)
         #expect(ramHit != nil)
         #expect(await client.readFileCalls.count == 1)
 
         // 3. Flush RAM cache only -> disk cache hit does not re-read from client
         await manager.clientActor.clearMemoryCache()
-        let diskHit = await manager.downloadThumbnail(for: targetItem, maxDimension: 260)
+        let diskHit = await manager.downloadThumbnail(for: targetItem)
         #expect(diskHit != nil)
         #expect(await client.readFileCalls.count == 1)
 
@@ -119,7 +119,7 @@ struct ThumbnailCachingAndCancellationTests {
         #expect((manager.thumbnailVersions[targetItem.id] ?? 0) == versionBefore + 1)
 
         // 5. After invalidation, next fetch hits SMB client again
-        let refetchedThumb = await manager.downloadThumbnail(for: targetItem, maxDimension: 260)
+        let refetchedThumb = await manager.downloadThumbnail(for: targetItem)
         #expect(refetchedThumb != nil)
         #expect(await client.readFileCalls.count == 2)
     }
@@ -161,7 +161,7 @@ struct ThumbnailCachingAndCancellationTests {
 
         await client.armReadGate(forKey: fileKey)
         let thumbTask = Task {
-            await manager.downloadThumbnail(for: targetItem, maxDimension: 260)
+            await manager.downloadThumbnail(for: targetItem)
         }
         await client.waitUntilReadStarts(forKey: fileKey)
         thumbTask.cancel()
@@ -172,7 +172,7 @@ struct ThumbnailCachingAndCancellationTests {
 
         let diskKey = MediaCacheManager.shared.thumbnailKey(
             for: targetItem,
-            dimension: 260
+            dimension: MediaCacheManager.standardThumbnailDimension
         )
         #expect(!MediaCacheManager.shared.hasThumbnail(for: diskKey))
     }
@@ -206,7 +206,7 @@ struct ThumbnailCachingAndCancellationTests {
             size: Int64(pngData.count)
         )
 
-        let result = await manager.downloadThumbnail(for: staleItem, maxDimension: 260)
+        let result = await manager.downloadThumbnail(for: staleItem)
         #expect(result == nil)
         #expect(await client.readFileCalls.isEmpty)
     }

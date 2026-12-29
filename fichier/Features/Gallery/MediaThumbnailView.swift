@@ -56,14 +56,14 @@ public struct MediaThumbnailView: View {
     /// - Parameters:
     ///   - manager: Shared storage location manager.
     ///   - item: Target media item.
-    ///   - maxDimension: Maximum pixel bounding dimension (defaults to 260).
+    ///   - maxDimension: Maximum pixel bounding dimension (defaults to `MediaCacheManager.standardThumbnailDimension`).
     ///   - cornerRadius: Clipping corner radius (defaults to 10).
     ///   - isCompact: Whether rendered in compact list mode (defaults to `false`).
     ///   - showsBadges: Whether overlay badges and progress bars are rendered internally (defaults to `true`).
     public init(
         manager: StorageLocationManager,
         item: MediaItem,
-        maxDimension: CGFloat = 260,
+        maxDimension: CGFloat = MediaCacheManager.standardThumbnailDimension,
         cornerRadius: CGFloat = 10,
         isCompact: Bool = false,
         showsBadges: Bool = true

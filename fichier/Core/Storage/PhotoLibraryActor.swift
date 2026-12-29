@@ -157,10 +157,38 @@ public actor PhotoLibraryActor {
     ///   - item: The target `MediaItem`.
     ///   - maxDimension: Maximum pixel bounding box.
     /// - Returns: The final high-quality `UIImage`, or `nil` on failure/cancellation.
-    public func fetchThumbnail(for item: MediaItem, maxDimension: CGFloat = 260) async -> UIImage? {
+    public func fetchThumbnail(for item: MediaItem, maxDimension: CGFloat = MediaCacheManager.standardThumbnailDimension) async -> UIImage? {
         guard let assetID = item.phAssetIdentifier else { return nil }
         return await PhotoThumbnailLoader.shared.loadThumbnail(
             for: assetID,
+            targetSize: CGSize(width: maxDimension, height: maxDimension)
+        )
+    }
+
+    /// Loads the thumbnail of the most recent asset inside a Photos album collection.
+    public func fetchAlbumThumbnail(
+        for album: MediaItem,
+        maxDimension: CGFloat = MediaCacheManager.standardThumbnailDimension
+    ) async -> UIImage? {
+        guard album.isDirectory, !album.path.isEmpty, !Task.isCancelled else { return nil }
+        let status = mediaSource.authorizationStatus
+        guard status == .authorized || status == .limited else { return nil }
+
+        let collections = PHAssetCollection.fetchAssetCollections(
+            withLocalIdentifiers: [album.path],
+            options: nil
+        )
+        guard let collection = collections.firstObject else { return nil }
+
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.fetchLimit = 1
+        guard let coverAsset = PHAsset.fetchAssets(in: collection, options: options).firstObject else {
+            return nil
+        }
+
+        return await PhotoThumbnailLoader.shared.loadThumbnail(
+            for: coverAsset.localIdentifier,
             targetSize: CGSize(width: maxDimension, height: maxDimension)
         )
     }
