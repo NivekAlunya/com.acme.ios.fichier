@@ -32,6 +32,9 @@ public struct PictureDetailView: View {
     /// Cancellable task coordinating a one-frame direction update before backward slideshow navigation.
     @State private var pendingPreviousTask: Task<Void, Never>?
 
+    /// Cancellable task fetching EXIF metadata before presenting the info sheet.
+    @State private var pendingInfoTask: Task<Void, Never>?
+
     /// Controls presentation of the Save to Photos confirmation dialog.
     @State private var isConfirmingSaveToPhotos = false
 
@@ -163,9 +166,24 @@ public struct PictureDetailView: View {
                     },
                     onShowInfo: {
                         viewModel.cancelAutoHideTimer()
-                        Task {
+                        let targetItem = viewModel.currentItem
+                        pendingInfoTask?.cancel()
+                        pendingInfoTask = Task { @MainActor in
                             if viewModel.activeMetadata == nil {
-                                self.viewModel.activeMetadata = await viewModel.manager.fetchMetadata(for: viewModel.currentItem)
+                                let metadata = await viewModel.manager.fetchMetadata(for: targetItem)
+                                guard !Task.isCancelled else { return }
+                                guard viewModel.currentItem.id == targetItem.id else {
+                                    pendingInfoTask = nil
+                                    viewModel.scheduleAutoHideControls()
+                                    return
+                                }
+                                viewModel.activeMetadata = metadata
+                            }
+                            guard !Task.isCancelled else { return }
+                            pendingInfoTask = nil
+                            guard viewModel.currentItem.id == targetItem.id else {
+                                viewModel.scheduleAutoHideControls()
+                                return
                             }
                             viewModel.showingInfoSheet = true
                         }
@@ -342,6 +360,8 @@ public struct PictureDetailView: View {
         .onDisappear {
             pendingPreviousTask?.cancel()
             pendingPreviousTask = nil
+            pendingInfoTask?.cancel()
+            pendingInfoTask = nil
             viewModel.cancelPrefetch()
             viewModel.cancelAutoHideTimer()
         }
