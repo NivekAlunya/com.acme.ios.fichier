@@ -90,8 +90,9 @@ extension SMBClientActor {
         let meta = ImageMetadataExtractor.extract(from: data, fileName: item.name, fileSize: item.formattedSize)
         metadataCache.setObject(PictureEXIFBox(meta), forKey: item.id as NSString)
         if let dims = meta.dimensions {
+            let sourceItem = item.asMediaSourceItem
             Task { @MainActor in
-                MediaDetailStore.shared.registerDetail(dims, for: item.id)
+                MediaDetailStore.shared.registerAndPersistDetail(dims, for: sourceItem)
             }
         }
     }
