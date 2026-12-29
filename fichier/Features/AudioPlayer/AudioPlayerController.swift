@@ -98,7 +98,7 @@ public final class AudioPlayerController {
         playbackState = .loading
         errorMessage = nil
 
-        VideoAudioSessionCoordinator.enqueuePlaybackSessionActivation()
+        VideoAudioSessionCoordinator.enqueueAudioPlaybackSessionActivation()
         nowPlaying.configureRemoteCommands()
         loadCoverImage(for: item)
 

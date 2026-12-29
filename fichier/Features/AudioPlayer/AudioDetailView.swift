@@ -334,6 +334,14 @@ struct AudioDetailView: View {
 
             Spacer()
 
+            AirPlayButtonView(
+                tintColor: .white,
+                activeTintColor: .systemPink,
+                prioritizesVideoDevices: false
+            )
+            .frame(width: 36, height: 36)
+            .accessibilityLabel(Text(.Strings.videoPlayerActionAirplay))
+
             Button {
                 showQueueSheet = true
             } label: {

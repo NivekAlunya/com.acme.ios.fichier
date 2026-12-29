@@ -174,7 +174,7 @@ struct AudioFloatingMiniPlayerView: View {
 
     private var controlsOverlay: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Button {
                     onExpand()
                 } label: {
@@ -185,7 +185,23 @@ struct AudioFloatingMiniPlayerView: View {
                 }
                 .accessibilityLabel(Text(.Strings.videoPlayerActionExpand))
 
-                Spacer()
+                Spacer(minLength: 4)
+
+                AirPlayButtonView(
+                    tintColor: .white,
+                    activeTintColor: .systemPink,
+                    prioritizesVideoDevices: false,
+                    onBeginPresentingRoutes: {
+                        autoHideTask?.cancel()
+                        autoHideTask = nil
+                    },
+                    onEndPresentingRoutes: {
+                        scheduleAutoHide()
+                    }
+                )
+                .frame(width: 28, height: 28)
+                .background(Color.black.opacity(0.45), in: Circle())
+                .accessibilityLabel(Text(.Strings.videoPlayerActionAirplay))
 
                 Button {
                     FavoritesManager.shared.toggleFavorite(controller.currentItem)
