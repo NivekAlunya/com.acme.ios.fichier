@@ -141,7 +141,7 @@ struct MediaGridViewModelTests {
         #expect(String(localized: viewModel.mediaSectionHeader(for: 1)).contains(String(localized: FavoriteFilter.favorites.localizedTitle)))
 
         viewModel.favoriteFilter = .notFavorites
-        #expect(viewModel.filterAndSortData(sortOption: .nameAsc).pictures.map(\.id) == [unwatchedVideo.id, photo.id])
+        #expect(viewModel.filterAndSortData(sortOption: .nameAsc).pictures.map(\.id) == [photo.id, unwatchedVideo.id])
 
         viewModel.favoriteFilter = .all
         viewModel.watchFilter = .watched

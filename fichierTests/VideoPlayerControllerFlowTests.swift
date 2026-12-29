@@ -111,7 +111,7 @@ struct VideoPlayerControllerFlowTests {
 
         let manager = StorageLocationManager()
         let controller = VideoPlayerController(manager: manager, videos: [localItem], initialItem: localItem)
-        controller.setupPlayer(for: localItem)
+        controller.setupPlayer(for: localItem, preferredEngine: .native)
         defer { controller.tearDownPlayer(deactivateAudioSession: false) }
 
         guard let currentItem = controller.player?.currentItem else {

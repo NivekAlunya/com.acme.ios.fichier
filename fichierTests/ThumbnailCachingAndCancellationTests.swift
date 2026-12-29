@@ -11,7 +11,7 @@ import Testing
 import FichierKit
 @testable import Fichier
 
-@Suite("Thumbnail Caching & Cancellation Tests")
+@Suite("Thumbnail Caching & Cancellation Tests", .serialized)
 @MainActor
 struct ThumbnailCachingAndCancellationTests {
 
@@ -91,10 +91,14 @@ struct ThumbnailCachingAndCancellationTests {
         )
         #expect(!MediaCacheManager.shared.hasThumbnail(for: diskKey))
 
-        // 1. Cache miss -> downloads once and populates RAM + disk cache
+        // 1. Cache miss -> downloads once and populates RAM + disk cache (disk write runs asynchronously)
         let firstThumb = await manager.downloadThumbnail(for: targetItem, maxDimension: 260)
         #expect(firstThumb != nil)
         #expect(await client.readFileCalls.count == 1)
+        for _ in 0..<100 {
+            if MediaCacheManager.shared.hasThumbnail(for: diskKey) { break }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
         #expect(MediaCacheManager.shared.hasThumbnail(for: diskKey))
 
         // 2. RAM cache hit -> does not re-read from client
