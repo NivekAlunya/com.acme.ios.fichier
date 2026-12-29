@@ -131,7 +131,7 @@ struct MediaGridModeView: View {
                     Button {
                         onNavigateToFolder(subfolder)
                     } label: {
-                        FolderCardView(folder: subfolder, gridSize: gridSize)
+                        FolderCardView(folder: subfolder, gridSize: gridSize, manager: manager)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {

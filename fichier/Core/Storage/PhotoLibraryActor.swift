@@ -165,6 +165,34 @@ public actor PhotoLibraryActor {
         )
     }
 
+    /// Loads the thumbnail of the most recent asset inside a Photos album collection.
+    public func fetchAlbumThumbnail(
+        for album: MediaItem,
+        maxDimension: CGFloat = MediaCacheManager.standardThumbnailDimension
+    ) async -> UIImage? {
+        guard album.isDirectory, !album.path.isEmpty, !Task.isCancelled else { return nil }
+        let status = mediaSource.authorizationStatus
+        guard status == .authorized || status == .limited else { return nil }
+
+        let collections = PHAssetCollection.fetchAssetCollections(
+            withLocalIdentifiers: [album.path],
+            options: nil
+        )
+        guard let collection = collections.firstObject else { return nil }
+
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.fetchLimit = 1
+        guard let coverAsset = PHAsset.fetchAssets(in: collection, options: options).firstObject else {
+            return nil
+        }
+
+        return await PhotoThumbnailLoader.shared.loadThumbnail(
+            for: coverAsset.localIdentifier,
+            targetSize: CGSize(width: maxDimension, height: maxDimension)
+        )
+    }
+
     /// Retrieves a high-resolution display image from `FichierKit.PhotoFullImageLoader`.
     ///
     /// - Parameters:

@@ -140,6 +140,22 @@ extension StorageLocationManager {
         }
     }
 
+    /// Resolves the thumbnail image for a folder card: newest asset for Photos albums,
+    /// or linked disk folder icon for SMB, Local, and iCloud folders.
+    public func fetchFolderThumbnail(
+        for folder: MediaItem,
+        maxDimension: CGFloat = MediaCacheManager.standardThumbnailDimension
+    ) async -> UIImage? {
+        if folder.locationID == StorageLocation.photosLocationID, !folder.path.isEmpty {
+            return await photosWorker.fetchAlbumThumbnail(for: folder, maxDimension: maxDimension)
+        }
+        return await MediaCacheManager.shared.folderIcon(
+            folderPath: folder.path,
+            shareName: folder.shareName,
+            connectionID: folder.connectionID
+        )
+    }
+
     private func fetchLocalThumbnail(for item: MediaItem, maxDimension: CGFloat) async -> UIImage? {
         let (diskCached, diskKey) = await promoteDiskCachedThumbnail(for: item, maxDimension: maxDimension)
         if let diskCached {
